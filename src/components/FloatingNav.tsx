@@ -1,0 +1,61 @@
+export const views = [
+  "Overview",
+  "Expenses",
+  "Calendar",
+  "Schedule",
+  "Outputs",
+] as const;
+
+export type View = (typeof views)[number];
+
+const paths: Record<View, string> = {
+  Overview:
+    "M3 4h7v8H3z M14 4h7v5h-7z M14 13h7v7h-7z M3 16h7v4H3z",
+  Expenses:
+    "M20 8H5a2 2 0 0 1 0-4h13v4 M4 8v10a2 2 0 0 0 2 2h14V8 M20 12h-5v4h5",
+  Calendar:
+    "M4 6h16v14H4z M8 3v5 M16 3v5 M4 11h16 M8 15h2 M14 15h2",
+  Schedule:
+    "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 6v6l4 2",
+  Outputs:
+    "M5 3h10l4 4v14H5z M14 3v5h5 M8 14l2.5 2.5L16 11",
+};
+
+export function SectionIcon({ view, size = 18 }: { view: View; size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={paths[view]} />
+    </svg>
+  );
+}
+
+export default function FloatingNav({ active }: { active: View }) {
+  return (
+    <div className="nav-dock">
+      <nav aria-label="Workspace views" className="nav-pill">
+        {views.map((view) => (
+          <a
+            key={view}
+            href={`#${view.toLowerCase()}`}
+            aria-current={active === view ? "page" : undefined}
+            className="nav-link"
+          >
+            <SectionIcon view={view} />
+            <span>{view}</span>
+          </a>
+        ))}
+      </nav>
+    </div>
+  );
+}
