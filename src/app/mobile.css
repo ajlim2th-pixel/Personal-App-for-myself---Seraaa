@@ -1,0 +1,634 @@
+/* =========================================================
+   COMMAND CENTER
+   Mobile and tablet optimization
+   ========================================================= */
+
+/* =========================================================
+   01. Dashboard heading
+   ========================================================= */
+
+.dashboard-heading {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 0 1.5rem;
+}
+
+.dashboard-heading p {
+  margin-top: 0.65rem;
+}
+
+/* =========================================================
+   02. Desktop defaults
+   ========================================================= */
+
+.output-toggle {
+  display: none;
+}
+
+.wide-week,
+.glass-card.compact-week {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.glass-card.compact-week {
+  display: none;
+}
+
+/* =========================================================
+   03. Mobile and tablet weekly schedule
+   ========================================================= */
+
+@media (max-width: 1100px) {
+  .wide-week {
+    display: none;
+  }
+
+  .glass-card.compact-week {
+    display: flex;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .week-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #aad1c1;
+    font-size: 0.875rem;
+  }
+
+  .week-tools button {
+    padding: 0 12px;
+    min-height: 44px;
+    color: #a4ffcf;
+    background: #133728;
+    border-radius: 12px;
+  }
+
+  .week-tools button:active {
+    background: #1b503a;
+  }
+
+  .compact-week table {
+    width: 100%;
+    font-size: 0.84rem;
+    line-height: 1.35;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .compact-week :is(th, td) {
+    padding: 7px 4px;
+    text-align: left;
+  }
+
+  .compact-week th {
+    color: #afd3c4;
+    font-size: 0.77rem;
+  }
+
+  .compact-week tbody {
+    border-top: 1px solid #85ffc637;
+  }
+
+  .compact-week tbody th {
+    vertical-align: top;
+  }
+
+  .compact-week abbr {
+    text-decoration: none;
+  }
+
+  .compact-week td:has(strong) {
+    overflow-wrap: anywhere;
+  }
+
+  .compact-week strong {
+    display: inline-block;
+    max-width: 100%;
+  }
+
+  .compact-week small {
+    color: #9fc5b5;
+    font-size: 0.73rem;
+  }
+
+  .compact-week tr > :last-child:not([colspan]) {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .compact-week [data-today="true"] th {
+    color: #81ffbd;
+  }
+
+  .compact-week [aria-current="time"] td {
+    color: #a3ffcf;
+    background: #134432;
+  }
+
+  .compact-week > .glass-card {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .compact-week > .glass-card::before {
+    display: none;
+  }
+}
+
+/* =========================================================
+   04. Main mobile layout
+   ========================================================= */
+
+@media (max-width: 760px),
+  (max-height: 500px) and (max-width: 1000px) {
+  html {
+    scroll-padding-bottom:
+      calc(85px + env(safe-area-inset-bottom));
+  }
+
+  body {
+    padding-inline:
+      env(safe-area-inset-left)
+      env(safe-area-inset-right);
+  }
+
+  body .shell {
+    width: calc(100% - 24px);
+
+    padding-block:
+      6px
+      calc(86px + env(safe-area-inset-bottom));
+
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-heading {
+    padding: 5px 0 12px;
+  }
+
+  .dashboard-heading p {
+    margin-top: 4px;
+  }
+
+  .dashboard-heading .view-title {
+    font-size: 2rem;
+    letter-spacing: -0.055em;
+  }
+
+  .shell .metric-label {
+    letter-spacing: 0.06em;
+  }
+
+  /* =======================================================
+     05. Bento cards
+     ======================================================= */
+
+  .shell .bento-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .shell .bento-grid > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .shell .bento-grid > .glass-card:not(.compact-week) {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .shell .card-head {
+    gap: 9px;
+  }
+
+  .shell .card-head h2 {
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+
+  .shell .card-icon {
+    width: 31px;
+    height: 31px;
+    border-radius: 10px;
+  }
+
+  .shell .card-icon svg {
+    width: 17px;
+  }
+
+  .shell .card-open {
+    width: 44px;
+    height: 44px;
+    margin-block: -6px;
+  }
+
+  .shell .text-4xl.tabular-nums {
+    font-size: 1.8rem;
+    line-height: 1.1;
+  }
+
+  .shell :is(
+    h4,
+    li,
+    label,
+    fieldset,
+    form,
+    section,
+    aside
+  ) {
+    min-width: 0;
+  }
+
+  /* =======================================================
+     06. Overview
+     ======================================================= */
+
+  [data-view="Overview"] dl {
+    gap: 9px;
+  }
+
+  [data-view="Overview"] dd {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  [data-view="Overview"] dl > div {
+    padding-left: 7px;
+  }
+
+  [data-view="Overview"] li {
+    font-size: 0.9rem;
+    padding-block: 6px;
+  }
+
+  [data-view="Overview"] li p {
+    margin-top: 0;
+  }
+
+  [data-view="Overview"] ul:empty {
+    display: none;
+  }
+
+  /* The schedule header already links to the weekly view. */
+
+  [data-view="Overview"] article > a[href="#schedule"] {
+    display: none;
+  }
+
+  /* Keep the mobile overview informational. */
+
+  [data-view="Overview"]
+    article
+    > div:has(> .metric-label + button) {
+    display: none;
+  }
+
+  /* =======================================================
+     07. Expense page
+     ======================================================= */
+
+  [data-view="Expenses"] .card-head {
+    display: none;
+  }
+
+  [data-view="Expenses"]
+    .glass-card
+    > .grid:has(> article) {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+
+    gap: 8px;
+  }
+
+  /* =======================================================
+     08. Wallet cards
+     ======================================================= */
+
+  [data-view="Expenses"] article[aria-label] {
+    min-height: 0;
+    padding: 10px;
+    gap: 8px;
+    border-radius: 13px;
+  }
+
+  article[aria-label] > img {
+    height: 26px;
+    max-width: 100%;
+    object-position: left;
+  }
+
+  article[aria-label] > div:first-of-type svg {
+    width: 45px;
+    height: 26px;
+  }
+
+  article[aria-label] .text-xl {
+    font-size: 1rem;
+  }
+
+  article[aria-label] > div {
+    max-width: 100%;
+  }
+
+  article[aria-label] .text-sm {
+    font-size: 0.75rem;
+  }
+
+  article[aria-label] .tabular-nums {
+    font-size: clamp(1rem, 4.7vw, 1.4rem);
+    line-height: 1.3;
+  }
+
+  article[aria-label] > div:last-child {
+    width: 100%;
+    gap: 4px;
+  }
+
+  article[aria-label] button {
+    flex: 1;
+    padding: 0;
+    min-width: 44px;
+  }
+
+  article[aria-label] button:nth-child(3) {
+    flex-basis: 100%;
+    font-size: 0.82rem;
+  }
+
+  /* =======================================================
+     09. Expense input form
+     ======================================================= */
+
+  form[aria-label="New transaction"] fieldset {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+
+    gap: 9px;
+  }
+
+  form[aria-label="New transaction"] button {
+    grid-column: 1 / -1;
+  }
+
+  /* =======================================================
+     10. Calendar header
+     ======================================================= */
+
+  [data-view="Calendar"]
+    .bento-grid
+    > section
+    > header {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  [data-view="Calendar"]
+    header:has(input)
+    > div:last-child {
+    flex: 1 0 100%;
+  }
+
+  [data-view="Calendar"] header h1 {
+    font-size: 1.6rem;
+  }
+
+  [data-view="Calendar"] header:has(input) p {
+    display: none;
+  }
+
+  /* =======================================================
+     11. Monthly calendar
+     ======================================================= */
+
+  [aria-label="Monthly calendar"] {
+    padding: 8px;
+  }
+
+  [aria-label="Monthly calendar"]
+    > div:first-child {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  [aria-label="Monthly calendar"]
+    > div:first-child
+    > div {
+    flex: 1 0 auto;
+    justify-content: space-between;
+  }
+
+  [aria-label="Monthly calendar"]
+    .grid-cols-7 {
+    gap: 2px;
+  }
+
+  [aria-label="Monthly calendar"] .group {
+    min-height: 0;
+    border-radius: 10px;
+  }
+
+  [aria-label="Monthly calendar"]
+    .group
+    > button:first-child {
+    display: flex;
+    flex-flow: row wrap;
+    align-content: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px 0;
+    min-height: 44px;
+    border-radius: 9px;
+  }
+
+  .group
+    > button[aria-pressed]
+    > span:first-child {
+    width: 100%;
+    margin: 0;
+    text-align: center;
+  }
+
+  /* Display event dots inside compact calendar cells.
+     Full details remain in the selected day's agenda. */
+
+  .group button [title] .truncate,
+  .group
+    button[aria-pressed]
+    > span:not(:first-child):not([title]),
+  .group button[aria-label^="Add activity on"] {
+    display: none;
+  }
+
+  .group
+    button[aria-current="date"]
+    > span:first-child {
+    color: #86ffbe;
+    font-weight: bold;
+  }
+
+  /* =======================================================
+     12. Calendar agenda
+     ======================================================= */
+
+  [data-view="Calendar"] aside {
+    padding: 12px;
+  }
+
+  [data-view="Calendar"] aside header {
+    margin-bottom: 10px;
+  }
+
+  /* =======================================================
+     13. Touch controls
+     ======================================================= */
+
+  .shell button:not(.group > button),
+  dialog button,
+  body button.shrink-0 {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* =======================================================
+     14. iPhone input fields
+     ======================================================= */
+
+  body :is(input, select, textarea) {
+    font-size: max(16px, 1rem);
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 8px;
+  }
+
+  body select.pl-6 {
+    padding-left: 24px;
+  }
+
+  /* =======================================================
+     15. Dialogs and modals
+     ======================================================= */
+
+  body dialog {
+    padding: 14px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* =======================================================
+     16. Outputs
+     ======================================================= */
+
+  .output-toggle {
+    display: block;
+    border-radius: 12px;
+    color: #072519;
+    font-weight: 600;
+    background: #89f7be;
+  }
+
+  .output-toggle:active {
+    background: #5ae5a0;
+  }
+
+  .output-toggle[aria-expanded="false"]
+    + #new-output {
+    display: none;
+  }
+
+  [data-view="Outputs"] .card-head {
+    display: none;
+  }
+
+  .shell [aria-label="Filter outputs"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .shell [aria-label^="Status of"] button {
+    flex: 1;
+    padding-inline: 6px;
+  }
+
+  /* =======================================================
+     17. Notification bell
+     ======================================================= */
+
+  .shell [aria-label^="Reminders,"] > span {
+    right: 0;
+  }
+
+  .shell [aria-label^="Reminders,"] + div {
+    max-height: 52dvh;
+    overflow-y: auto;
+  }
+
+  /* =======================================================
+     18. Floating navigation
+     ======================================================= */
+
+  body .nav-dock {
+    bottom:
+      calc(6px + env(safe-area-inset-bottom));
+  }
+
+  body .nav-pill {
+    width:
+      min(450px, calc(100% - 16px));
+
+    gap: 0;
+    padding: 4px;
+    border-radius: 20px;
+    background: #061b14f7;
+  }
+
+  body .nav-link {
+    min-width: 0;
+    min-height: 48px;
+    flex: 1;
+    flex-direction: column;
+    padding: 4px 0;
+    gap: 2px;
+    border-radius: 15px;
+
+    font-size:
+      clamp(0.625rem, 2.8vw, 0.75rem);
+  }
+
+  body .nav-link:active {
+    transform: scale(0.96);
+  }
+}
+
+/* =========================================================
+   19. Extra-small phones
+   ========================================================= */
+
+@media (max-width: 365px) {
+  .compact-week table {
+    font-size: 0.78rem;
+  }
+
+  .compact-week :is(th, td) {
+    padding-inline: 2px;
+  }
+
+  .compact-week small {
+    display: block;
+  }
+
+  form[aria-label="New transaction"] fieldset,
+  dialog .grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
