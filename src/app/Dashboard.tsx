@@ -236,7 +236,9 @@ export default function Dashboard() {
             <header className="dashboard-heading">
               <div>
                 <h1 className="view-title">
-                  {view}
+                  {view === "Expenses"
+                    ? "Wallet"
+                    : view}
                 </h1>
 
                 <p className="metric-label">

@@ -186,11 +186,11 @@ export default function OverviewSummary({
 
   return (
     <>
-      {/* Expenses and net worth */}
+      {/* Wallet and net worth */}
 
       <Card
         view="Expenses"
-        title="Expenses & Net Worth"
+        title="Wallet & Net Worth"
       >
         <div>
           <p className="metric-label">
