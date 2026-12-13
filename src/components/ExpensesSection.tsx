@@ -1,9 +1,16 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { SectionIcon } from "@/components/FloatingNav";
-import WalletGrid from "@/components/WalletGrid";
 import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+
+import WalletGrid from "@/components/WalletGrid";
+
+import {
+  deleteFinanceEntry,
   financeError,
   kindLabels,
   localDate,
@@ -12,198 +19,562 @@ import {
   useFinance,
   walletIds,
   walletNames,
+  type EntryKind,
   type FinanceEntry,
   type WalletId,
 } from "@/hooks/useFinance";
 
-const control =
-  "mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-emerald-400/25 " +
-  "bg-[#04120d] px-3 py-2 text-sm text-emerald-50 focus:border-emerald-300";
+const field =
+  "mt-1 block w-full min-w-0 min-h-11 rounded-xl " +
+  "border border-emerald-400/25 bg-[#04120d] px-3 py-2";
 
-const submitButton =
-  "min-h-11 self-end rounded-xl bg-[#89f7be] px-4 py-2 text-sm font-semibold " +
-  "text-[#072519] hover:bg-emerald-200 disabled:opacity-50";
+const button =
+  "min-h-11 rounded-xl px-4 py-2 text-sm " +
+  "font-semibold disabled:opacity-50";
 
-function EntryForm({ compact, ready }: { compact: boolean; ready: boolean }) {
-  const [kind, setKind] = useState<"expense" | "income">("expense");
-  const [wallet, setWallet] = useState<WalletId>("cash");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const lock = useRef(false);
+type Action = {
+  entry: FinanceEntry;
+  mode: "edit" | "delete";
+};
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+function EntryForm({
+  action,
+  ready,
+  close,
+}: {
+  action?: Action;
+  ready: boolean;
+  close?: () => void;
+}) {
+  const original = action?.entry;
+
+  const removing =
+    action?.mode === "delete";
+
+  const [kind, setKind] =
+    useState<EntryKind>(
+      original?.kind ?? "expense",
+    );
+
+  const [wallet, setWallet] =
+    useState<WalletId>(
+      original?.wallet ?? "cash",
+    );
+
+  const [busy, setBusy] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
+
+  const [message, setMessage] =
+    useState("");
+
+  const locked = useRef(false);
+
+  const dialog =
+    useRef<HTMLDialogElement>(null);
+
+  const title = removing
+    ? "Delete transaction?"
+    : original
+      ? "Edit transaction"
+      : "New transaction";
+
+  useEffect(() => {
+    const node = dialog.current;
+
+    node?.showModal();
+
+    return () => node?.close();
+  }, []);
+
+  async function submit(
+    event: FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
-    if (lock.current || !ready) return;
+
+    if (!ready || locked.current) {
+      return;
+    }
 
     const form = event.currentTarget;
-    const fields = new FormData(form);
-    lock.current = true;
+
+    const data = new FormData(form);
+
+    const value = (key: string) =>
+      String(data.get(key) ?? "");
+
+    locked.current = true;
+
     setBusy(true);
     setError("");
-    setSuccess("");
+    setMessage("");
 
     try {
-      await saveFinanceEntry({
-        kind: compact ? "expense" : kind,
-        wallet,
-        amount: String(fields.get("amount") ?? ""),
-        category: String(fields.get("category") ?? "General"),
-        note: String(fields.get("note") ?? ""),
-        date: compact ? localDate() : String(fields.get("date") ?? ""),
-      });
+      if (removing && original) {
+        await deleteFinanceEntry(
+          original,
+        );
+      } else {
+        await saveFinanceEntry(
+          {
+            kind,
+            wallet,
+            amount: value("amount"),
+            category: value("category"),
+            date: value("date"),
+            note: value("note"),
+          },
+          original,
+        );
+      }
 
-      const amount = form.elements.namedItem("amount");
-      if (amount instanceof HTMLInputElement) amount.value = "";
-      const note = form.elements.namedItem("note");
-      if (note instanceof HTMLInputElement) note.value = "";
-      setSuccess(compact || kind === "expense" ? "Expense recorded." : "Income recorded.");
-    } catch (cause) {
-      setError(financeError(cause));
+      if (close) {
+        close();
+      } else {
+        for (const key of [
+          "amount",
+          "note",
+        ]) {
+          const input =
+            form.elements.namedItem(key);
+
+          if (
+            input instanceof HTMLInputElement
+          ) {
+            input.value = "";
+          }
+        }
+
+        setMessage(
+          kindLabels[kind] + " recorded.",
+        );
+      }
+    } catch (e) {
+      setError(financeError(e));
     } finally {
-      lock.current = false;
+      locked.current = false;
       setBusy(false);
     }
   }
 
-  return (
-    <form onSubmit={submit} aria-label={compact ? "Quick expense" : "New transaction"}>
-      <fieldset disabled={busy || !ready}
-        className={`grid min-w-0 gap-3 ${compact ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
-        {!compact && (
-          <label className="text-sm">Type
-            <select value={kind} className={control} onChange={(event) => {
-              const next = event.target.value as "expense" | "income";
-              setKind(next);
-              if (next === "income" && wallet === "spaylaterPayable") setWallet("cash");
-            }}>
-              <option value="expense">Expense</option>
-              <option value="income">Income</option>
-            </select>
-          </label>
-        )}
+  const form = (
+    <form
+      aria-label={title}
+      onSubmit={submit}
+    >
+      <h3 className="mb-3 font-semibold">
+        {title}
+      </h3>
 
-        <label className="text-sm">Amount (₱)
-          <input name="amount" type="number" min="0.01" step="0.01" inputMode="decimal"
-            required placeholder="0.00" className={control} />
-        </label>
-        <label className="text-sm">Wallet
-          <select value={wallet} className={control}
-            onChange={(event) => setWallet(event.target.value as WalletId)}>
-            {walletIds.filter((id) => kind !== "income" || id !== "spaylaterPayable").map((id) => (
-              <option key={id} value={id}>{walletNames[id]}</option>
-            ))}
-          </select>
-        </label>
+      {original && (
+        <p className="mb-4 text-sm text-emerald-100/80">
+          {original.category}
+          {" · "}
+          {php(original.cents)}
+          {" · "}
+          {walletNames[original.wallet]}
+          {" · "}
+          {original.date}
 
-        {!compact && (
+          {removing &&
+            " This reverses its effect on your tracked balances. This cannot be undone."}
+        </p>
+      )}
+
+      <fieldset
+        disabled={busy || !ready}
+        className={
+          original
+            ? "grid min-w-0 gap-3"
+            : "grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        }
+      >
+        {!removing && (
           <>
-            <label className="text-sm">Category
-              <input name="category" list="finance-categories" defaultValue="General"
-                required maxLength={50} className={control} />
-              <datalist id="finance-categories">
-                {["General", "Food", "Transport", "Bills", "Shopping", "Health", "Salary", "Freelance"]
-                  .map((value) => <option key={value} value={value} />)}
-              </datalist>
+            <label>
+              Type
+
+              <select
+                className={field}
+                value={kind}
+                disabled={
+                  kind !== "expense" &&
+                  kind !== "income"
+                }
+                onChange={(event) => {
+                  const next =
+                    event.target.value as EntryKind;
+
+                  setKind(next);
+
+                  if (
+                    next === "income" &&
+                    wallet === "spaylaterPayable"
+                  ) {
+                    setWallet("cash");
+                  }
+                }}
+              >
+                <option value="expense">
+                  Expense
+                </option>
+
+                <option value="income">
+                  Income
+                </option>
+
+                {kind !== "expense" &&
+                  kind !== "income" && (
+                    <option value={kind}>
+                      {kindLabels[kind]}
+                    </option>
+                  )}
+              </select>
             </label>
-            <label className="text-sm">Date
-              <input name="date" type="date" required defaultValue={localDate()} className={control} />
+
+            <label>
+              Amount (₱)
+
+              <input
+                className={field}
+                name="amount"
+                type="number"
+                required
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                placeholder="0.00"
+                defaultValue={
+                  original
+                    ? (
+                        original.cents / 100
+                      ).toFixed(2)
+                    : ""
+                }
+              />
             </label>
-            <label className="text-sm">Note (optional)
-              <input name="note" maxLength={240} className={control} />
+
+            <label>
+              {kind === "settlement"
+                ? "Pay from"
+                : "Wallet"}
+
+              <select
+                className={field}
+                value={wallet}
+                onChange={(event) =>
+                  setWallet(
+                    event.target.value as WalletId,
+                  )
+                }
+              >
+                {walletIds
+                  .filter(
+                    (id) =>
+                      id !== "spaylaterPayable" ||
+                      (
+                        kind !== "income" &&
+                        kind !== "settlement"
+                      ),
+                  )
+                  .map((id) => (
+                    <option
+                      key={id}
+                      value={id}
+                    >
+                      {walletNames[id]}
+                    </option>
+                  ))}
+              </select>
+            </label>
+
+            <label>
+              Category
+
+              <input
+                className={field}
+                name="category"
+                list="finance-categories"
+                required
+                maxLength={50}
+                defaultValue={
+                  original?.category ??
+                  "General"
+                }
+              />
+            </label>
+
+            <label>
+              Date
+
+              <input
+                className={field}
+                name="date"
+                type="date"
+                required
+                defaultValue={
+                  original?.date ??
+                  localDate()
+                }
+              />
+            </label>
+
+            <label>
+              Note (optional)
+
+              <input
+                className={field}
+                name="note"
+                maxLength={240}
+                defaultValue={
+                  original?.note ?? ""
+                }
+              />
             </label>
           </>
         )}
 
-        <button type="submit" className={submitButton}>
-          {busy ? "Saving…" : compact ? "Add expense" : "Save transaction"}
+        <button
+          type="submit"
+          className={
+            button +
+            (
+              removing
+                ? " bg-rose-300 text-rose-950"
+                : " bg-emerald-200 text-emerald-950"
+            )
+          }
+        >
+          {busy
+            ? "Saving…"
+            : removing
+              ? "Confirm delete"
+              : original
+                ? "Save changes"
+                : "Save transaction"}
         </button>
       </fieldset>
 
-      {error && <p role="alert" className="mt-2 text-sm text-amber-200">{error}</p>}
-      {success && <p role="status" className="mt-2 text-sm text-emerald-200">{success}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="mt-2 text-amber-200"
+        >
+          {error}
+        </p>
+      )}
+
+      {message && (
+        <p
+          role="status"
+          className="mt-2 text-emerald-200"
+        >
+          {message}
+        </p>
+      )}
+
+      {close && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={close}
+          className={
+            button +
+            " mt-2 w-full border border-emerald-300/25"
+          }
+        >
+          Cancel
+        </button>
+      )}
     </form>
   );
-}
 
-function Feed({ entries }: { entries: FinanceEntry[] | null }) {
-  if (!entries) return <p className="text-sm text-emerald-100/70">Waiting for transaction history…</p>;
-  if (!entries.length) return <p className="text-sm text-emerald-100/70">Your first transaction will appear here.</p>;
+  if (!original) {
+    return form;
+  }
 
   return (
-    <ul className="divide-y divide-emerald-300/10">
-      {entries.map((entry) => (
-        <li key={entry.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-3">
-          <div>
-            <p className="break-words font-medium">{entry.category}</p>
-            <p className="mt-1 text-xs text-emerald-100/70">
-              <time dateTime={entry.date}>{entry.date}</time>
-              {" · "}{walletNames[entry.wallet]}
-              {entry.kind === "settlement" && " → SPayLater"}
-            </p>
-            {entry.note && <p className="mt-1 break-words text-sm text-emerald-100/80">{entry.note}</p>}
-          </div>
-          <div className="text-right">
-            <p className="font-semibold tabular-nums">{php(entry.cents)}</p>
-            <p className="text-xs text-emerald-100/70">{kindLabels[entry.kind]}</p>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <dialog
+      ref={dialog}
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+
+        if (!locked.current) {
+          close?.();
+        }
+      }}
+      className="fixed inset-0 m-auto max-h-[90dvh] w-[min(92vw,28rem)] overflow-y-auto rounded-2xl border border-emerald-400/30 bg-[#091914] p-5 text-emerald-50 backdrop:bg-black/70"
+    >
+      {form}
+    </dialog>
   );
 }
 
-export default function ExpensesSection({ compact = false }: { compact?: boolean }) {
-  const finance = useFinance(!compact);
-  const { balances, netWorth } = finance;
+export default function ExpensesSection() {
+  const finance = useFinance(true);
+
+  const [action, setAction] =
+    useState<Action | null>(null);
 
   return (
-    <article className={`glass-card pointer-events-auto ${compact ? "col-span-7" : "col-span-full"}`}>
-      <div className="card-head">
-        <span className="card-icon"><SectionIcon view="Expenses" size={21} /></span>
-        <h2 className="text-lg font-semibold tracking-tight">Expenses &amp; Net Worth</h2>
-        {compact && <a href="#expenses" className="card-open" aria-label="Open expenses">↗</a>}
-      </div>
+    <article className="glass-card pointer-events-auto col-span-full">
+      {/* Overall net worth */}
 
       <div>
-        <p className="metric-label">Overall net worth</p>
-        <p className="mt-1 break-all text-4xl font-semibold tracking-tight text-emerald-100 tabular-nums">
-          {netWorth === null ? "—" : php(netWorth)}
+        <p className="metric-label">
+          Overall net worth
         </p>
+
+        <p className="mt-1 break-all text-4xl font-semibold tracking-tight text-emerald-100 tabular-nums">
+          {finance.netWorth === null
+            ? "—"
+            : php(finance.netWorth)}
+        </p>
+
         {finance.cached && (
-          <p className="mt-1 text-xs text-emerald-100/70">
-            {balances ? "Showing cached balances." : "Waiting for wallet balances."}
+          <p className="text-xs">
+            Cached data. Changes require a
+            connection.
+          </p>
+        )}
+
+        {finance.balanceError && (
+          <p role="alert">
+            {finance.balanceError}
           </p>
         )}
       </div>
 
-      {finance.balanceError && <p role="alert" className="text-amber-200">{finance.balanceError}</p>}
+      {/* Four wallet cards */}
 
-      {compact ? (
-        <dl className="grid grid-cols-2 gap-3">
-          {walletIds.map((id) => (
-            <div key={id} className="min-w-0 border-l border-emerald-300/30 pl-3">
-              <dt className="text-xs text-emerald-100/70">
-                {id === "spaylaterPayable" ? "SPayLater payable" : walletNames[id]}
-              </dt>
-              <dd className="break-all font-medium tabular-nums">{balances ? php(balances[id]) : "—"}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : <WalletGrid balances={balances} />}
+      <WalletGrid
+        balances={finance.balances}
+      />
+
+      {/* New transaction */}
 
       <section className="border-t border-emerald-300/15 pt-4">
-        <h3 className="mb-3 font-semibold">{compact ? "Quick expense" : "New transaction"}</h3>
-        <EntryForm compact={compact} ready={balances !== null} />
+        <datalist id="finance-categories">
+          {[
+            "General",
+            "Food",
+            "Transport",
+            "Bills",
+            "Shopping",
+            "Health",
+            "Salary",
+            "Freelance",
+          ].map((name) => (
+            <option
+              key={name}
+              value={name}
+            />
+          ))}
+        </datalist>
+
+        <EntryForm
+          ready={!!finance.balances}
+        />
       </section>
 
-      {!compact && (
-        <section className="border-t border-emerald-300/15 pt-4">
-          <h3 className="mb-2 font-semibold">Recent transactions</h3>
-          {finance.feedError
-            ? <p role="alert" className="text-amber-200">{finance.feedError}</p>
-            : <Feed entries={finance.recent} />}
-        </section>
+      {/* Transaction history */}
+
+      <section className="border-t border-emerald-300/15 pt-4">
+        <h3 className="font-semibold">
+          Recent transactions
+        </h3>
+
+        {finance.feedError ? (
+          <p role="alert">
+            {finance.feedError}
+          </p>
+        ) : !finance.recent ? (
+          <p>Waiting for transactions…</p>
+        ) : (
+          !finance.recent.length && (
+            <p>No transactions yet.</p>
+          )
+        )}
+
+        <ul className="divide-y divide-emerald-300/15">
+          {finance.recent?.map((entry) => (
+            <li
+              key={entry.id}
+              className="py-3"
+            >
+              <div className="flex flex-wrap justify-between gap-2 font-semibold">
+                <span>
+                  {entry.category}
+                </span>
+
+                <span className="tabular-nums">
+                  {php(entry.cents)}
+                </span>
+              </div>
+
+              <p className="text-sm text-emerald-100/70">
+                {entry.date}
+                {" · "}
+                {walletNames[entry.wallet]}
+                {" · "}
+                {kindLabels[entry.kind]}
+              </p>
+
+              {entry.note && (
+                <p className="mt-1 break-words text-sm">
+                  {entry.note}
+                </p>
+              )}
+
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  className={
+                    button +
+                    " bg-emerald-300/10 text-emerald-200"
+                  }
+                  onClick={() =>
+                    setAction({
+                      entry,
+                      mode: "edit",
+                    })
+                  }
+                >
+                  Edit
+                </button>
+
+                <button
+                  type="button"
+                  className={
+                    button +
+                    " bg-rose-300/10 text-rose-200"
+                  }
+                  onClick={() =>
+                    setAction({
+                      entry,
+                      mode: "delete",
+                    })
+                  }
+                >
+                  Delete
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Edit and delete dialogs */}
+
+      {action && (
+        <EntryForm
+          action={action}
+          ready={!!finance.balances}
+          close={() => setAction(null)}
+        />
       )}
     </article>
   );

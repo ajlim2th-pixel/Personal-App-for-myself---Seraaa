@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import type { ReactNode } from "react";
 
-import ActivityDialog from "@/components/ActivityDialog";
-import { PlannerPanel } from "@/components/PlannerItems";
+import {
+  SectionIcon,
+  type View,
+} from "@/components/FloatingNav";
 
 import {
   clockLabel,
@@ -24,36 +26,87 @@ import {
   type PlannerItem,
 } from "@/hooks/usePlanner";
 
-function SummaryList({
+/*
+  Informational Overview card.
+  No links, arrows or navigation handlers.
+*/
+
+function Card({
+  view,
+  title,
+  children,
+}: {
+  view: View;
+  title: string;
+  children: ReactNode;
+}) {
+  const wide =
+    view === "Expenses" ||
+    view === "Outputs";
+
+  return (
+    <article
+      className={
+        "glass-card pointer-events-auto " +
+        (
+          wide
+            ? "col-span-7"
+            : "col-span-5"
+        )
+      }
+    >
+      <div className="card-head">
+        <span className="card-icon">
+          <SectionIcon
+            view={view}
+            size={21}
+          />
+        </span>
+
+        <h2 className="text-lg font-semibold">
+          {title}
+        </h2>
+      </div>
+
+      {children}
+    </article>
+  );
+}
+
+/*
+  Shared read-only calendar and output list.
+*/
+
+function Summary({
   items,
   loading,
   error,
-  empty,
 }: {
   items: PlannerItem[];
   loading: boolean;
   error: string;
-  empty: string;
 }) {
   return (
     <>
       {error && (
         <p
           role="alert"
-          className="text-sm text-amber-200"
+          className="text-amber-200"
         >
           {error}
         </p>
       )}
 
-      {!items.length && (
-        <p className="text-sm text-emerald-100/70">
-          {loading ? "Loading…" : empty}
+      {!items.length && !error && (
+        <p>
+          {loading
+            ? "Loading…"
+            : "Nothing upcoming."}
         </p>
       )}
 
       <ul className="divide-y divide-emerald-300/15">
-        {items.map((item) => (
+        {items.slice(0, 3).map((item) => (
           <li
             key={itemKey(item)}
             className="py-3 first:pt-0 last:pb-0"
@@ -73,91 +126,17 @@ function SummaryList({
             <p className="mt-1 text-sm text-emerald-100/70">
               {item.when.slice(0, 10)}
               {" · "}
-              {clockLabel(item.when.slice(11))}
+              {clockLabel(
+                item.when.slice(11),
+              )}
 
-              {item.status === "Ongoing" && " · Ongoing"}
+              {item.status === "Ongoing" &&
+                " · Ongoing"}
             </p>
           </li>
         ))}
       </ul>
     </>
-  );
-}
-
-function TodaySchedule({
-  planner,
-}: {
-  planner: Planner;
-}) {
-  const { slots, error } = planner.week;
-
-  // planner.today is already calculated in Philippine time.
-  const day = new Date(
-    planner.today + "T00:00:00Z",
-  ).getUTCDay();
-
-  const classes =
-    slots?.filter((slot) => slot.day === day) ?? [];
-
-  return (
-    <PlannerPanel
-      view="Schedule"
-      title="Today's Schedule"
-      compact
-      width="col-span-5"
-    >
-      <p className="metric-label">
-        {weekdays[day]}
-      </p>
-
-      {error ? (
-        <p
-          role="alert"
-          className="text-sm text-amber-200"
-        >
-          {error}
-        </p>
-      ) : !slots ? (
-        <p
-          role="status"
-          className="text-sm text-emerald-100/70"
-        >
-          Loading classes…
-        </p>
-      ) : classes.length === 0 ? (
-        <p className="text-sm text-emerald-100/70">
-          {day === 6
-            ? "Free / Study Day"
-            : "No classes scheduled today."}
-        </p>
-      ) : (
-        <ul className="divide-y divide-emerald-300/15">
-          {classes.map((slot) => (
-            <li
-              key={slot.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
-            >
-              <span className="font-semibold">
-                {slot.subject}
-              </span>
-
-              <span className="whitespace-nowrap text-sm tabular-nums text-emerald-100/80">
-                {clockLabel(slot.start)}
-                {" – "}
-                {clockLabel(slot.end)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <a
-        href="#schedule"
-        className="mt-auto text-sm text-emerald-200 underline"
-      >
-        View full week
-      </a>
-    </PlannerPanel>
   );
 }
 
@@ -168,39 +147,50 @@ export default function OverviewSummary({
 }) {
   const finance = useFinance(false);
 
-  const [adding, setAdding] = useState(false);
+  const {
+    week,
+    outputs,
+    activities,
+    agenda,
+    now,
+    today,
+  } = planner;
 
-  const upcoming = planner.agenda.filter(
+  const day = new Date(
+    today + "T00:00:00Z",
+  ).getUTCDay();
+
+  const classes = week.slots
+    ?.filter(
+      (slot) => slot.day === day,
+    )
+    .sort((a, b) =>
+      a.start.localeCompare(b.start),
+    );
+
+  const upcoming = agenda.filter(
     (item) =>
       item.status !== "Done" &&
-      itemTime(item) >= planner.now,
+      itemTime(item) >= now,
   );
 
-  const outputs = planner.outputs.items ?? [];
-
-  const deadlines = upcoming.filter(
-    (item) => item.kind === "output",
-  );
-
-  const ongoing = outputs.filter(
+  const ongoing = outputs.items?.filter(
     (item) => item.status === "Ongoing",
   ).length;
 
-  const overdue = outputs.filter(
+  const overdue = outputs.items?.filter(
     (item) =>
       item.status !== "Done" &&
-      itemTime(item) < planner.now,
+      itemTime(item) < now,
   ).length;
 
   return (
     <>
-      {/* Expenses and Net Worth */}
+      {/* Expenses and net worth */}
 
-      <PlannerPanel
+      <Card
         view="Expenses"
         title="Expenses & Net Worth"
-        compact
-        width="col-span-7"
       >
         <div>
           <p className="metric-label">
@@ -236,69 +226,87 @@ export default function OverviewSummary({
         </dl>
 
         {finance.balanceError ? (
-          <p
-            role="alert"
-            className="text-sm text-amber-200"
-          >
+          <p role="alert">
             {finance.balanceError}
           </p>
         ) : (
           finance.cached &&
           finance.balances && (
-            <p className="text-xs text-emerald-100/65">
+            <p className="text-xs">
               Showing cached balances.
             </p>
           )
         )}
-      </PlannerPanel>
+      </Card>
 
-      {/* Calendar and Reminders */}
+      {/* Calendar and reminders */}
 
-      <PlannerPanel
+      <Card
         view="Calendar"
         title="Calendar & Reminders"
-        compact
-        width="col-span-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="metric-label">
-            Next on your calendar
-          </p>
-
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="rounded-full border border-emerald-400/30 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-400/10"
-          >
-            + Activity
-          </button>
-        </div>
-
-        <SummaryList
-          items={upcoming.slice(0, 3)}
+        <Summary
+          items={upcoming}
           loading={
-            planner.outputs.items === null ||
-            planner.activities.items === null
+            !activities.items ||
+            !outputs.items
           }
           error={
-            planner.activities.error ||
-            planner.outputs.error
+            activities.error ||
+            outputs.error
           }
-          empty="No upcoming activities or deadlines."
         />
-      </PlannerPanel>
+      </Card>
 
-      {/* Today's complete schedule */}
+      {/* Today's schedule */}
 
-      <TodaySchedule planner={planner} />
+      <Card
+        view="Schedule"
+        title="Today's Schedule"
+      >
+        <p className="metric-label">
+          {weekdays[day]}
+        </p>
 
-      {/* Outputs and Deadlines */}
+        {week.error ? (
+          <p role="alert">
+            {week.error}
+          </p>
+        ) : !classes ? (
+          <p>Loading classes…</p>
+        ) : !classes.length ? (
+          <p>
+            {day === 6
+              ? "Free / Study Day"
+              : "No classes today."}
+          </p>
+        ) : (
+          <ul className="divide-y divide-emerald-300/15">
+            {classes.map((slot) => (
+              <li
+                key={slot.id}
+                className="flex flex-wrap justify-between gap-2 py-3"
+              >
+                <strong>
+                  {slot.subject}
+                </strong>
 
-      <PlannerPanel
+                <span className="text-sm tabular-nums text-emerald-100/80">
+                  {clockLabel(slot.start)}
+                  {" – "}
+                  {clockLabel(slot.end)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {/* Outputs and deadlines */}
+
+      <Card
         view="Outputs"
         title="Outputs & Deadlines"
-        compact
-        width="col-span-7"
       >
         <dl className="grid grid-cols-2 gap-3">
           <div>
@@ -306,10 +314,8 @@ export default function OverviewSummary({
               Ongoing
             </dt>
 
-            <dd className="mt-1 text-2xl font-semibold">
-              {planner.outputs.items === null
-                ? "—"
-                : ongoing}
+            <dd className="text-2xl font-semibold">
+              {ongoing ?? "—"}
             </dd>
           </div>
 
@@ -319,13 +325,16 @@ export default function OverviewSummary({
             </dt>
 
             <dd
-              className={`mt-1 text-2xl font-semibold ${
-                overdue ? "text-amber-200" : ""
-              }`}
+              className={
+                "text-2xl font-semibold " +
+                (
+                  overdue
+                    ? "text-amber-200"
+                    : ""
+                )
+              }
             >
-              {planner.outputs.items === null
-                ? "—"
-                : overdue}
+              {overdue ?? "—"}
             </dd>
           </div>
         </dl>
@@ -334,24 +343,15 @@ export default function OverviewSummary({
           Upcoming deadlines
         </p>
 
-        <SummaryList
-          items={deadlines.slice(0, 3)}
-          loading={planner.outputs.items === null}
-          error={planner.outputs.error}
-          empty="No upcoming deadlines."
+        <Summary
+          items={upcoming.filter(
+            (item) =>
+              item.kind === "output",
+          )}
+          loading={!outputs.items}
+          error={outputs.error}
         />
-      </PlannerPanel>
-
-      {/* Calendar quick-add modal */}
-
-      {adding && (
-        <div className="pointer-events-auto">
-          <ActivityDialog
-            date={planner.today}
-            onClose={() => setAdding(false)}
-          />
-        </div>
-      )}
+      </Card>
     </>
   );
 }
