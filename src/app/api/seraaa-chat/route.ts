@@ -23,10 +23,10 @@ import {
   type Page,
 } from "@/lib/seraaa/types";
 
-export const runtime = "nodejs";
 export const maxDuration = 45;
 
 const PRIMARY = "gemini-3.5-flash-lite";
+
 const FALLBACK = "gemma-4-31b-it";
 
 const pages: Page[] = [
@@ -37,7 +37,8 @@ const pages: Page[] = [
   "Outputs",
 ];
 
-const providerCooldown = new Map<string, number>();
+const providerCooldown =
+  new Map<string, number>();
 
 let database: Firestore | undefined;
 
@@ -71,7 +72,9 @@ function services() {
     process.env.SHORTCUT_SERVICE_ACCOUNT;
 
   if (!projectId || !raw) {
-    throw new Error("Server configuration unavailable");
+    throw new Error(
+      "Server configuration unavailable"
+    );
   }
 
   const key = JSON.parse(raw);
@@ -81,13 +84,17 @@ function services() {
     !key.client_email ||
     !key.private_key
   ) {
-    throw new Error("Invalid server credentials");
+    throw new Error(
+      "Invalid server credentials"
+    );
   }
 
   const name = "seraaa-auth";
 
   const app =
-    getApps().find((item) => item.name === name) ??
+    getApps().find(
+      (item) => item.name === name
+    ) ??
     initializeApp(
       {
         projectId,
@@ -122,7 +129,8 @@ function parseRequest(
     return null;
   }
 
-  const data = input as Record<string, unknown>;
+  const data =
+    input as Record<string, unknown>;
 
   if (
     typeof data.message !== "string" ||
@@ -155,7 +163,10 @@ function parseRequest(
 
   const context = data.appContext;
 
-  if (!context || typeof context !== "object") {
+  if (
+    !context ||
+    typeof context !== "object"
+  ) {
     return null;
   }
 
@@ -185,18 +196,25 @@ async function acquire(
   uid: string,
   requestId: string,
 ) {
-  const owner = db.doc("configuration/owner");
-  const rate = db.doc("configuration/seraaaRate");
+  const owner =
+    db.doc("configuration/owner");
+
+  const rate =
+    db.doc("configuration/seraaaRate");
 
   return db.runTransaction(async (tx) => {
-    const ownerSnapshot = await tx.get(owner);
-    const rateSnapshot = await tx.get(rate);
+    const ownerSnapshot =
+      await tx.get(owner);
+
+    const rateSnapshot =
+      await tx.get(rate);
 
     if (ownerSnapshot.get("uid") !== uid) {
       return "denied" as const;
     }
 
-    const data = rateSnapshot.data() ?? {};
+    const data =
+      rateSnapshot.data() ?? {};
 
     const now = Date.now();
 
@@ -238,7 +256,8 @@ async function release(
   db: Firestore,
   requestId: string,
 ) {
-  const rate = db.doc("configuration/seraaaRate");
+  const rate =
+    db.doc("configuration/seraaaRate");
 
   await db.runTransaction(async (tx) => {
     const snapshot = await tx.get(rate);
@@ -292,15 +311,14 @@ async function generate(
 
   const contents = [
     ...input.history.map((item) => ({
-      role: item.role === "assistant"
-        ? "model"
-        : "user",
-
+      role:
+        item.role === "assistant"
+          ? "model"
+          : "user",
       parts: [
         { text: item.content },
       ],
     })),
-
     {
       role: "user",
       parts: [
@@ -323,13 +341,12 @@ async function generate(
         { text: personality },
       ],
     },
-
     contents,
-
     generationConfig: {
       temperature: 0.7,
-      maxOutputTokens: structured ? 2048 : 1536,
-
+      maxOutputTokens: structured
+        ? 2048
+        : 1536,
       ...(structured
         ? {
             responseMimeType: "application/json",
@@ -394,7 +411,8 @@ async function generate(
 }
 
 export async function POST(request: Request) {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey =
+    process.env.GEMINI_API_KEY;
 
   const uid =
     process.env.NEXT_PUBLIC_FIREBASE_OWNER_UID?.trim();
@@ -429,7 +447,10 @@ export async function POST(request: Request) {
   );
 
   if (length > 32_000) {
-    return failure("That message is too long.", 413);
+    return failure(
+      "That message is too long.",
+      413,
+    );
   }
 
   const authorization =
@@ -439,7 +460,10 @@ export async function POST(request: Request) {
     !authorization.startsWith("Bearer ") ||
     authorization.length > 9000
   ) {
-    return failure("Please sign in again.", 401);
+    return failure(
+      "Please sign in again.",
+      401,
+    );
   }
 
   let service: ReturnType<typeof services>;
@@ -463,7 +487,10 @@ export async function POST(request: Request) {
       return failure("Access denied.", 403);
     }
   } catch {
-    return failure("Please sign in again.", 401);
+    return failure(
+      "Please sign in again.",
+      401,
+    );
   }
 
   let input: ChatRequest | null;
@@ -472,7 +499,10 @@ export async function POST(request: Request) {
     const text = await request.text();
 
     if (Buffer.byteLength(text) > 32_000) {
-      return failure("That message is too long.", 413);
+      return failure(
+        "That message is too long.",
+        413,
+      );
     }
 
     input = parseRequest(JSON.parse(text));
@@ -481,7 +511,10 @@ export async function POST(request: Request) {
   }
 
   if (!input) {
-    return failure("Please shorten your message.", 400);
+    return failure(
+      "Please shorten your message.",
+      400,
+    );
   }
 
   const requestId = randomUUID();
@@ -519,7 +552,10 @@ export async function POST(request: Request) {
 
     for (const model of [primary, fallback]) {
       if (request.signal.aborted) {
-        return failure("Request cancelled.", 408);
+        return failure(
+          "Request cancelled.",
+          408,
+        );
       }
 
       if (
@@ -527,6 +563,7 @@ export async function POST(request: Request) {
         Date.now()
       ) {
         lastStatus = 429;
+
         continue;
       }
 
@@ -554,7 +591,10 @@ export async function POST(request: Request) {
           );
         }
 
-        if (status === 401 || status === 403) {
+        if (
+          status === 401 ||
+          status === 403
+        ) {
           return failure(
             "My AI authorization needs attention.",
             503,
@@ -572,7 +612,9 @@ export async function POST(request: Request) {
         providerCooldown.set(
           model,
           Date.now() +
-            (status === 429 ? 60_000 : 15_000),
+            (status === 429
+              ? 60_000
+              : 15_000),
         );
       }
     }
