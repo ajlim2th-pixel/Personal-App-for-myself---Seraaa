@@ -1,0 +1,537 @@
+import {
+  clockLabel,
+  weekdays,
+} from "@/data/schedule";
+
+import {
+  itemTime,
+  type PlannerItem,
+} from "@/hooks/usePlanner";
+
+import type { Context } from "@/hooks/useSeraaaContext";
+
+import type {
+  Answer,
+  Mood,
+} from "./types";
+
+type Actions = {
+  mute(): void;
+  mini(value: boolean): void;
+  go(hash: string): void;
+};
+
+const routes = new Map([
+  ["overview", "overview"],
+  ["dashboard", "overview"],
+  ["home", "overview"],
+  ["wallet", "expenses"],
+  ["expenses", "expenses"],
+  ["calendar", "calendar"],
+  ["schedule", "schedule"],
+  ["outputs", "outputs"],
+]);
+
+export const clean = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[’']/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(
+      /^(?:hey )?(?:sera+|sarah?)\s+/,
+      "",
+    )
+    .replace(/^please | please$/g, "");
+
+function list(
+  rows: PlannerItem[] | null | undefined,
+  empty: string,
+) {
+  if (!rows) {
+    return "That list isn't available yet.";
+  }
+
+  if (!rows.length) return empty;
+
+  const text = rows
+    .slice(0, 3)
+    .map(
+      (item) =>
+        item.title.slice(0, 80) +
+        " on " +
+        item.when.slice(0, 10) +
+        " at " +
+        clockLabel(item.when.slice(11)),
+    )
+    .join(", ");
+
+  return (
+    text +
+    (
+      rows.length > 3
+        ? ", plus " +
+          (rows.length - 3) +
+          " more."
+        : "."
+    )
+  );
+}
+
+export async function local(
+  raw: string,
+  context: Context,
+  actions: Actions,
+): Promise<Answer | null> {
+  const q = clean(raw);
+
+  const say = (
+    reply: string,
+    mood: Mood = "neutral",
+  ): Answer => ({
+    reply,
+    mood,
+  });
+
+  // Voice controls
+
+  if (
+    /^(mute( yourself)?|stop listening|stop talking|be quiet|tahimik muna)$/.test(q)
+  ) {
+    actions.mute();
+
+    return say(
+      "Muted. I'll keep it to text.",
+    );
+  }
+
+  // Navigation
+
+  const target =
+    /^(?:open|show|go to|take me to|buksan)(?: my| the| ang)? (.+)$/.exec(q)?.[1] ??
+    (q === "go home" ? "home" : "");
+
+  const hash = routes.get(target);
+
+  if (hash) {
+    actions.go(hash);
+
+    return say(
+      "Opening " +
+        (
+          hash === "expenses"
+            ? "Wallet"
+            : hash
+        ) +
+        ".",
+      "happy",
+    );
+  }
+
+  // Widget controls
+
+  if (
+    /^(minimize|hide yourself|expand|show yourself)$/.test(q)
+  ) {
+    const mini =
+      /^(minimize|hide)/.test(q);
+
+    actions.mini(mini);
+
+    return say(
+      mini
+        ? "Going small."
+        : "Back at full size.",
+      "happy",
+    );
+  }
+
+  // Identity
+
+  if (
+    /^(who are you|whats your name|what is your name|sino ka|ano pangalan mo)$/.test(q)
+  ) {
+    return say(
+      "I'm Seraaa, Alwyn's engineering lab partner inside Emerald Command Center.",
+      "happy",
+    );
+  }
+
+  // Current time
+
+  if (
+    /^(what time is it( now)?|time|anong oras na)$/.test(q)
+  ) {
+    return say(
+      new Date().toLocaleTimeString(
+        "en-PH",
+        {
+          timeZone: "Asia/Manila",
+          hour: "numeric",
+          minute: "2-digit",
+        },
+      ) + " in Manila.",
+    );
+  }
+
+  // Current date
+
+  if (
+    /^(whats todays date|what is todays date|what day is it|date today|anong petsa ngayon)$/.test(q)
+  ) {
+    return say(
+      weekdays[context.day] +
+        ", " +
+        context.today +
+        ".",
+    );
+  }
+
+  // Current application page
+
+  if (
+    /^(where am i|what page am i on)$/.test(q)
+  ) {
+    return say(
+      "You're on " + context.page + ".",
+    );
+  }
+
+  // Greetings
+
+  if (
+    /^(hi|hello|good morning|good evening|nandiyan ka|kumusta)$/.test(q)
+  ) {
+    return say(
+      q.includes("ka")
+        ? "Nandito ako, Boss. Anong kailangan natin?"
+        : "Hey, Alwyn. What's on the bench today?",
+      "happy",
+    );
+  }
+
+  // Unavailable study features
+
+  if (
+    /^(study|flashcards?)$/.test(target) ||
+    /flash ?cards?|study streak|reviews due/.test(q)
+  ) {
+    return say(
+      "I can't see a study or flashcard module in this build.",
+    );
+  }
+
+  // Budget information
+
+  if (
+    /\bbudget\b/.test(q) &&
+    /my|left|remaining|ko/.test(q)
+  ) {
+    return say(
+      "There's no saved budget target here. I can check your wallet or spending.",
+    );
+  }
+
+  // Wallet and spending information
+
+  if (
+    /\b(balance|balances|gcash|cash|gotyme|spaylater|net worth|spent|spending|expenses|gastos|pera|money left|broke)\b|money do i have/.test(q)
+  ) {
+    if (
+      /\b(last|yesterday|kahapon|previous|past|tomorrow|year)\b/.test(q)
+    ) {
+      return say(
+        "I can check spending today, this week or this month.",
+      );
+    }
+
+    try {
+      return say(
+        await context.money(q),
+      );
+    } catch {
+      return say(
+        "I couldn't verify that figure. Check the connection and Firestore index.",
+      );
+    }
+  }
+
+  const tomorrow =
+    /tomorrow|bukas/.test(q);
+
+  const date = tomorrow
+    ? context.shift(1)
+    : context.today;
+
+  // School schedule
+
+  if (
+    /\b(class|classes|subject|subjects|schedule|klase)\b/.test(q) &&
+    !/explain|programming|javascript|typescript|python|java|c plus/.test(q)
+  ) {
+    if (!context.classes) {
+      return say(
+        "The timetable isn't available yet.",
+      );
+    }
+
+    if (
+      /next|susunod/.test(q) &&
+      !tomorrow
+    ) {
+      const next = context.next;
+
+      return say(
+        next
+          ? next.subject +
+              " is next, " +
+              weekdays[next.day] +
+              " at " +
+              clockLabel(next.start) +
+              "."
+          : "No classes scheduled.",
+      );
+    }
+
+    const rows = context.classes.filter(
+      (slot) =>
+        slot.day ===
+        (context.day + Number(tomorrow)) % 7,
+    );
+
+    return say(
+      (tomorrow ? "Tomorrow" : "Today") +
+        (
+          rows.length
+            ? " you have " +
+              rows
+                .map(
+                  (slot) =>
+                    slot.subject +
+                    " at " +
+                    clockLabel(slot.start),
+                )
+                .join(", ") +
+              "."
+            : " is clear of classes."
+        ),
+      rows.length
+        ? "neutral"
+        : "happy",
+    );
+  }
+
+  // Productivity
+
+  if (
+    /productive|completed today|finished today/.test(q)
+  ) {
+    return say(
+      "I don't have completion timestamps, so I can't measure today's productivity.",
+    );
+  }
+
+  // Priority recommendations
+
+  if (
+    /prioriti[sz]e|what should i do|unahin/.test(q)
+  ) {
+    const first = context.pending?.[0];
+
+    return say(
+      !context.pending
+        ? "Outputs are still loading."
+        : first
+          ? "By deadline, start with " +
+            list([first], "")
+          : "No unfinished outputs.",
+      "thinking",
+    );
+  }
+
+  // Outputs and deadlines
+
+  if (
+    /deadlines?|outputs?|tasks?|unfinished|havent (i )?finished|submissions?|due tomorrow|due today|overdue/.test(q)
+  ) {
+    if (
+      !context.rows ||
+      !context.pending
+    ) {
+      return say(
+        "I don't have a complete output list yet.",
+      );
+    }
+
+    const done =
+      /completed|done/.test(q);
+
+    let rows = done
+      ? context.rows.filter(
+          (item) =>
+            item.status === "Done",
+        )
+      : context.pending;
+
+    if (/overdue|late/.test(q)) {
+      rows = rows.filter(
+        (item) =>
+          itemTime(item) < context.now,
+      );
+    }
+
+    if (
+      /today|tomorrow|bukas|ngayon/.test(q)
+    ) {
+      rows = rows.filter(
+        (item) =>
+          item.when.startsWith(date),
+      );
+    }
+
+    if (/how many|ilan/.test(q)) {
+      return say(
+        rows.length + " matching outputs.",
+      );
+    }
+
+    return say(
+      list(
+        rows,
+        "No matching outputs.",
+      ),
+      rows.length
+        ? "neutral"
+        : "happy",
+    );
+  }
+
+  // Calendar and activities
+
+  if (
+    /agenda|activit(y|ies)|events?|reminders?/.test(q)
+  ) {
+    const rows = context.agenda?.filter(
+      (item) =>
+        (
+          item.kind === "activity" ||
+          /agenda|reminder/.test(q)
+        ) &&
+        (
+          tomorrow
+            ? item.when.startsWith(date)
+            : /today/.test(q)
+              ? item.when.startsWith(
+                  context.today,
+                )
+              : itemTime(item) >= context.now
+        ),
+    );
+
+    return say(
+      list(
+        /next/.test(q)
+          ? rows?.slice(0, 1)
+          : rows,
+        "Nothing scheduled in that window.",
+      ),
+    );
+  }
+
+  // Forward general conversations to Gemini.
+
+  return null;
+}
+
+// Proactive personality reactions
+
+export function reaction(
+  context: Context,
+  previousPending: number | null,
+): {
+  id: string;
+  answer: Answer;
+} | null {
+  const make = (
+    id: string,
+    mood: Mood,
+    reply: string,
+  ) => ({
+    id,
+    answer: {
+      mood,
+      reply,
+    },
+  });
+
+  // All outputs completed
+
+  if (
+    previousPending &&
+    context.pending?.length === 0 &&
+    context.rows?.length &&
+    context.rows.every(
+      (item) => item.status === "Done",
+    )
+  ) {
+    return make(
+      "completed-" + context.today,
+      "happy",
+      "All outputs done, Chief. Suspiciously productive.",
+    );
+  }
+
+  // Upcoming activity within 15 minutes
+
+  const approaching =
+    context.agenda?.find(
+      (item) =>
+        itemTime(item) > context.now &&
+        itemTime(item) - context.now <=
+          900_000,
+    );
+
+  if (approaching) {
+    const minutes = Math.ceil(
+      (
+        itemTime(approaching) -
+        context.now
+      ) / 60_000,
+    );
+
+    return make(
+      approaching.source +
+        "-" +
+        approaching.id +
+        "-" +
+        approaching.when,
+      "thinking",
+      approaching.title.slice(0, 100) +
+        " is coming up in " +
+        minutes +
+        " minutes, Alwyn.",
+    );
+  }
+
+  // Late-night reaction
+
+  const hour = new Date(
+    context.now + 28_800_000,
+  ).getUTCHours();
+
+  if (hour < 3) {
+    return make(
+      "late-" + context.today,
+      "sassy",
+      "Still awake, Boss? Your sleep schedule would like a word.",
+    );
+  }
+
+  // Daily greeting
+
+  return make(
+    "welcome-" + context.today,
+    "happy",
+    "Welcome back, Alwyn. The command center is ready.",
+  );
+}

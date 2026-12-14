@@ -14,6 +14,7 @@ import OutputsSection from "@/components/OutputsSection";
 import OverviewSummary from "@/components/OverviewSummary";
 import ReminderBanner from "@/components/ReminderBanner";
 import ScheduleSection from "@/components/ScheduleSection";
+import SeraaaDeskbot from "@/components/SeraaaDeskbot";
 import SpaceBackground from "@/components/SpaceBackground";
 import WeeklyTimetable from "@/components/WeeklyTimetable";
 
@@ -36,7 +37,8 @@ function CompactWeek({
 }: {
   planner: Planner;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] =
+    useState(false);
 
   const { slots, error } = planner.week;
 
@@ -46,7 +48,11 @@ function CompactWeek({
 
   const days = [1, 2, 3, 4, 5, 6];
 
-  if (slots?.some((slot) => slot.day === 0)) {
+  if (
+    slots?.some(
+      (slot) => slot.day === 0,
+    )
+  ) {
     days.push(0);
   }
 
@@ -58,7 +64,9 @@ function CompactWeek({
         <button
           type="button"
           aria-expanded={editing}
-          onClick={() => setEditing(!editing)}
+          onClick={() =>
+            setEditing(!editing)
+          }
         >
           {editing
             ? "Back to week"
@@ -94,15 +102,21 @@ function CompactWeek({
 
               {days.map((day) => {
                 const classes = slots
-                  .filter((slot) => slot.day === day)
+                  .filter(
+                    (slot) => slot.day === day,
+                  )
                   .sort((a, b) =>
-                    a.start.localeCompare(b.start),
+                    a.start.localeCompare(
+                      b.start,
+                    ),
                   );
 
                 const label = (
                   <th
                     scope="rowgroup"
-                    rowSpan={classes.length || 1}
+                    rowSpan={
+                      classes.length || 1
+                    }
                   >
                     <abbr title={weekdays[day]}>
                       {weekdays[day].slice(0, 3)}
@@ -127,50 +141,61 @@ function CompactWeek({
                       </tr>
                     )}
 
-                    {classes.map((slot, index) => {
-                      const live =
-                        today === day &&
-                        planner.now >=
-                          schoolInstant(
-                            planner.today,
-                            slot.start,
-                          ) &&
-                        planner.now <
-                          schoolInstant(
-                            planner.today,
-                            slot.end,
-                          );
+                    {classes.map(
+                      (slot, index) => {
+                        const live =
+                          today === day &&
+                          planner.now >=
+                            schoolInstant(
+                              planner.today,
+                              slot.start,
+                            ) &&
+                          planner.now <
+                            schoolInstant(
+                              planner.today,
+                              slot.end,
+                            );
 
-                      return (
-                        <tr
-                          key={slot.id}
-                          aria-current={
-                            live ? "time" : undefined
-                          }
-                        >
-                          {index === 0 && label}
+                        return (
+                          <tr
+                            key={slot.id}
+                            aria-current={
+                              live
+                                ? "time"
+                                : undefined
+                            }
+                          >
+                            {index === 0 &&
+                              label}
 
-                          <td>
-                            <strong>
-                              {slot.subject}
-                            </strong>
+                            <td>
+                              <strong>
+                                {slot.subject}
+                              </strong>
 
-                            {slot.section && (
-                              <small>
-                                {" "}
-                                {slot.section}
-                              </small>
-                            )}
-                          </td>
+                              {slot.section && (
+                                <small>
+                                  {" "}
+                                  {slot.section}
+                                </small>
+                              )}
+                            </td>
 
-                          <td>
-                            {clockLabel(slot.start)}
-                            {" – "}
-                            {clockLabel(slot.end)}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                            <td>
+                              {clockLabel(
+                                slot.start,
+                              )}
+
+                              {" – "}
+
+                              {clockLabel(
+                                slot.end,
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      },
+                    )}
                   </tbody>
                 );
               })}
@@ -195,7 +220,8 @@ export default function Dashboard() {
         .toLowerCase();
 
       const selected = views.find(
-        (item) => item.toLowerCase() === hash,
+        (item) =>
+          item.toLowerCase() === hash,
       );
 
       setView(selected ?? "Overview");
@@ -242,7 +268,9 @@ export default function Dashboard() {
                 </h1>
 
                 <p className="metric-label">
-                  {schoolDateLabel(planner.now)}
+                  {schoolDateLabel(
+                    planner.now,
+                  )}
                 </p>
               </div>
 
@@ -296,6 +324,11 @@ export default function Dashboard() {
       </div>
 
       <FloatingNav active={view} />
+
+      <SeraaaDeskbot
+        planner={planner}
+        view={view}
+      />
     </>
   );
 }
