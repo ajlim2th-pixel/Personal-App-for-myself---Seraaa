@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import CalendarSection from "@/components/CalendarSection";
 import ExpensesSection from "@/components/ExpensesSection";
+import FocusSection from "@/components/FocusSection";
+import { useFocusClock } from "@/hooks/useFocusClock";
 import GradesSection from "@/components/GradesSection";
 
 import AttendanceSection from "@/components/AttendanceSection";
@@ -212,6 +214,8 @@ function CompactWeek({
 
 export default function Dashboard() {
   const planner = usePlanner();
+  const clock = useFocusClock();
+  const [focusTab, setFocusTab] = useState<"Timer" | "Habits" | "Study plan">("Timer");
 
   const [view, setView] =
     useState<View>("Overview");
@@ -223,6 +227,12 @@ export default function Dashboard() {
         .slice(1)
         .toLowerCase();
 
+      const focus = hash === "habits" ? "Habits" : hash === "study-plan" ? "Study plan" : "Timer";
+      setFocusTab(focus);
+      if (focus !== "Timer") {
+        setView("Focus");
+        return;
+      }
       const selected = views.find(
         (item) =>
           item.toLowerCase() === hash,
@@ -252,7 +262,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [view, walletTab]);
+  }, [view, walletTab, focusTab]);
 
   return (
     <>
@@ -293,6 +303,7 @@ export default function Dashboard() {
 
           <AcademicNav active={view} />
           <div className="bento-grid">
+            {view === "Focus" && <FocusSection planner={planner} clock={clock} tab={focusTab} />}
             {view === "Attendance" && <AttendanceSection planner={planner} />}
             {view === "Overview" && (
               <OverviewSummary

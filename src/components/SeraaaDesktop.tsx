@@ -691,6 +691,11 @@ function Companion({
               "calendar",
               "schedule",
               "outputs",
+              "grades",
+              "attendance",
+              "focus",
+              "habits",
+              "study-plan",
             ];
 
             if (allowed.includes(hash)) {

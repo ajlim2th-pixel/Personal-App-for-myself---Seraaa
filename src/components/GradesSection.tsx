@@ -24,7 +24,7 @@ import {
   type Score,
 } from "@/lib/grading";
 
-type Book = {
+export type Book = {
   subject: string;
   name?: string;
   goal?: number;

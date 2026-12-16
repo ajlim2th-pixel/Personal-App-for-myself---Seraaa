@@ -6,6 +6,7 @@ export const views = [
   "Outputs",
   "Grades",
   "Attendance",
+  "Focus",
 ] as const;
 
 export type View = (typeof views)[number];
@@ -22,6 +23,7 @@ const paths: Record<View, string> = {
 
   Outputs: "M5 3h10l4 4v14H5z M14 3v5h5 M8 14l2.5 2.5L16 11",
 
+  Focus: "M9 3H5a2 2 0 0 0-2 2v4 M15 3h4a2 2 0 0 1 2 2v4 M21 15v4a2 2 0 0 1-2 2h-4 M9 21H5a2 2 0 0 1-2-2v-4 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
   Attendance: "M5 5h14v16H5z M9 3h6v4H9z M8 14l3 3 5-6",
   Grades: "M2 8l10-5 10 5-10 5L2 8z M6 10v6c3 4 9 4 12 0v-6 M22 8v9",
 };
@@ -77,7 +79,7 @@ export default function FloatingNav({ active }: { active: View }) {
   return (
     <div className="nav-dock">
       <nav aria-label="Workspace views" className="nav-pill">
-        {(["Overview", "Expenses", "Calendar", "Schedule"] as const).map(
+        {(["Overview", "Expenses", "Calendar", "Schedule", "Focus"] as const).map(
           (view) => (
             <a
               key={view}

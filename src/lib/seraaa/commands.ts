@@ -33,6 +33,9 @@ const routes = new Map([
   ["grades", "grades"],
   ["attendance", "attendance"],
   ["academics", "schedule"],
+  ["focus", "focus"],
+  ["study planner", "study-plan"],
+  ["habits", "habits"],
 ]);
 
 export const clean = (text: string) =>

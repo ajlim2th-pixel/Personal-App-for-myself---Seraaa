@@ -37,6 +37,7 @@ const pages: Page[] = [
   "Outputs",
   "Grades",
   "Attendance",
+  "Focus",
 ];
 
 const providerCooldown =
