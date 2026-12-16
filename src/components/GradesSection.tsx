@@ -14,60 +14,16 @@ import {
 import type { Planner } from "@/hooks/usePlanner";
 import { getOwnerFirestore, getOwnerUid } from "@/lib/firebase";
 
-const titles: Record<string, string> = {
-  CPE104L: "Programming Logic and Design",
-  COE104: "Calculus 2",
-  COE105L: "Physics for Engineers - Laboratory",
-  AE101: "Academic English",
-  CPE103: "Computer Engineering as a Discipline",
-  RPH101: "Readings in Philippine History",
-  CPE105L: "Computer Hardware Fundamentals",
-  COE105: "Physics for Engineers - Lecture",
-  STS101: "Science, Technology and Society",
-};
+import { courseId, courseName } from "@/lib/courses";
 
-const categories = [
-  { label: "Term examinations", weight: 30, kinds: ["Exam"] },
-  {
-    label: "Performance tasks",
-    weight: 30,
-    kinds: ["Activity", "Exercise", "Project", "Culminating Outcome", "Performance Task", "Assignment", "Laboratory", "Other"],
-  },
-  { label: "Quizzes", weight: 30, kinds: ["Quiz"] },
-  { label: "Participation, recitation & attendance", weight: 10, kinds: ["Participation", "Recitation", "Attendance"] },
-];
-const types = categories.flatMap((group) => group.kinds);
+import {
+  categories,
+  types,
+  standing,
+  simulate,
+  type Score,
+} from "@/lib/grading";
 
-function standing(rows: Score[]) {
-  let coverage = 0;
-  let points = 0;
-  const breakdown = categories.map(({ label, weight, kinds }) => {
-    let earned = 0;
-    let possible = 0;
-    for (const row of rows) {
-      if (!kinds.includes(row.kind)) continue;
-      earned += Math.round(row.earned * 100);
-      possible += Math.round(row.possible * 100);
-    }
-    const rate = possible ? earned / possible : null;
-    if (rate !== null) {
-      coverage += weight;
-      points += weight * rate;
-    }
-    return { label, weight, rate };
-  });
-  return { breakdown, coverage, value: coverage ? Number((points * 100 / coverage).toFixed(10)) : 0 };
-}
-
-type Score = {
-  id: string;
-  title: string;
-  kind: string;
-  date: string;
-  earned: number;
-  possible: number;
-  created: number;
-};
 type Book = {
   subject: string;
   name?: string;
@@ -84,19 +40,13 @@ type Course = {
   archived: boolean;
 };
 
-function courseId(subject: string) {
-  const key = subject.trim().toUpperCase().replace(/\s+/g, " ");
-  const compact = key.replace(/[\s-]/g, "");
-  return "c-" + encodeURIComponent(titles[compact] ? compact : key);
-}
-
 function coursesFor(subjects: string[], books: Map<string, Book>): Course[] {
   const roster = new Map(subjects.map((s) => [courseId(s), s]));
   const ids = new Set([...roster.keys(), ...books.keys()]);
   return Array.from(ids, (id) => {
     const book = books.get(id);
     const subject = roster.get(id) ?? book!.subject;
-    const name = book?.name || titles[id.slice(2)] || subject;
+    const name = book?.name || courseName(subject);
     const rows = Object.values(book?.scores ?? {}).sort(
       (a, b) =>
         b.date.localeCompare(a.date) ||
@@ -199,7 +149,10 @@ export default function GradesSection({ planner }: { planner: Planner }) {
   const met = scored.filter((c) => c.grade.value >= c.goal).length;
 
   return (
-    <section className="pointer-events-auto col-span-full min-w-0 space-y-4 [color-scheme:dark]">
+    <section
+      data-grades
+      className="pointer-events-auto col-span-full min-w-0 space-y-4 [color-scheme:dark]"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-emerald-100/75">
         {current ? (
           <button className={action} onClick={() => openCourse("")}>
@@ -232,8 +185,9 @@ export default function GradesSection({ planner }: { planner: Planner }) {
             ))}
           </div>
           <p className="text-sm text-emerald-100/70">
-            Estimated standing uses exams (30%), performance tasks (30%), quizzes (30%)
-            and participation (10%). Only categories with scores count toward your target.
+            Estimated standing uses exams (30%), performance tasks (30%),
+            quizzes (30%) and participation (10%). Only categories with scores
+            count toward your target.
           </p>
           {!courses.length && (
             <p>Add a class to your schedule to get started.</p>
@@ -429,20 +383,27 @@ function CourseDetail({ course: c, today }: { course: Course; today: string }) {
           {c.grade.breakdown.map(({ label, weight, rate }) => (
             <div key={label} className="text-sm">
               <div className="flex justify-between gap-3">
-                <span>{label} · {weight}%</span>
+                <span>
+                  {label} · {weight}%
+                </span>
                 <strong>{rate === null ? "—" : fmt(rate * 100) + "%"}</strong>
               </div>
               <div className="mt-1 h-1 rounded-full bg-white/10">
-                <div className="h-full rounded-full bg-emerald-300"
-                  style={{ width: (rate ?? 0) * 100 + "%" }} />
+                <div
+                  className="h-full rounded-full bg-emerald-300"
+                  style={{ width: (rate ?? 0) * 100 + "%" }}
+                />
               </div>
             </div>
           ))}
           <p className="text-xs text-emerald-100/70">
-            {c.grade.coverage}% of weights recorded. Each category uses total points
-            earned divided by total possible points. Empty categories are excluded.
+            {c.grade.coverage}% of weights recorded. Each category uses total
+            points earned divided by total possible points. Empty categories are
+            excluded.
           </p>
         </section>
+        <Simulator course={c} />
+        {c.rows.length > 1 && <Trend rows={c.rows} />}
         <details>
           <summary className="cursor-pointer text-sm text-emerald-300">
             Change full name or target
@@ -497,7 +458,9 @@ function CourseDetail({ course: c, today }: { course: Course; today: string }) {
             >
               {categories.map(({ label, weight, kinds }) => (
                 <optgroup key={label} label={label + " · " + weight + "%"}>
-                  {kinds.map((kind) => <option key={kind}>{kind}</option>)}
+                  {kinds.map((kind) => (
+                    <option key={kind}>{kind}</option>
+                  ))}
                 </optgroup>
               ))}
             </select>
@@ -680,5 +643,133 @@ function CourseDetail({ course: c, today }: { course: Course; today: string }) {
         )}
       </article>
     </div>
+  );
+}
+
+function Simulator({ course }: { course: Course }) {
+  const [kind, setKind] = useState("Exam");
+  const [out, setOut] = useState("100");
+  const [score, setScore] = useState("90");
+  const total = Number(out),
+    earned = Number(score);
+  const valid =
+    total > 0 &&
+    total <= 1000000 &&
+    earned >= 0 &&
+    earned <= total &&
+    score !== "" &&
+    [out, score].every((v) => /^\d+(?:\.\d{1,2})?$/.test(v));
+  const result = valid
+    ? simulate(course.rows, course.goal, kind, total, earned)
+    : null;
+  return (
+    <details className="phase-panel well">
+      <summary>Grade simulator</summary>
+      <div className="grid gap-3">
+        <p className="muted">
+          Try one additional assessment. Your saved scores stay unchanged.
+        </p>
+        <label>
+          Assessment
+          <select value={kind} onChange={(e) => setKind(e.target.value)}>
+            {categories.map((group) => (
+              <optgroup
+                key={group.label}
+                label={group.label + " · " + group.weight + "%"}
+              >
+                {group.kinds.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <label>
+            Trial score
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step=".01"
+              max={out}
+              value={score}
+              onChange={(e) => setScore(e.target.value)}
+            />
+          </label>
+          <label>
+            Out of
+            <input
+              type="number"
+              inputMode="decimal"
+              min=".01"
+              step=".01"
+              value={out}
+              onChange={(e) => setOut(e.target.value)}
+            />
+          </label>
+        </div>
+        <div aria-live="polite">
+          {result ? (
+            <>
+              <p className="metric-label">Projected standing</p>
+              <p className="text-2xl font-bold text-emerald-200">
+                {Number(result.value.toFixed(2))}%
+              </p>
+              <p className={result.needed === null ? "text-amber-200" : ""}>
+                {result.needed === null
+                  ? "Even full marks would bring you to " +
+                    Number(result.ceiling.toFixed(2)) +
+                    "%. You’ll need more assessments to reach " +
+                    course.goal +
+                    "%."
+                  : "Minimum for " +
+                    course.goal +
+                    "%: " +
+                    result.needed +
+                    " / " +
+                    total +
+                    " points."}
+              </p>
+            </>
+          ) : (
+            <p>Enter a valid score and total with up to two decimal places.</p>
+          )}
+        </div>
+      </div>
+    </details>
+  );
+}
+
+function Trend({ rows }: { rows: Score[] }) {
+  const dates = Array.from(new Set(rows.map((r) => r.date)))
+    .slice(0, 6)
+    .reverse();
+  if (dates.length < 2) return null;
+  return (
+    <details className="phase-panel well">
+      <summary>Standing over time</summary>
+      <p className="muted">
+        Cumulative weighted estimate on your last six scoring dates.
+      </p>
+      {dates.map((date) => {
+        const value = standing(rows.filter((r) => r.date <= date)).value;
+        return (
+          <div
+            key={date}
+            className="mt-3 flex items-center gap-3 text-xs tabular-nums"
+          >
+            <span>{date}</span>
+            <div className="h-2 flex-1 rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-emerald-300"
+                style={{ width: value + "%" }}
+              />
+            </div>
+            <b>{fmt(value)}%</b>
+          </div>
+        );
+      })}
+    </details>
   );
 }

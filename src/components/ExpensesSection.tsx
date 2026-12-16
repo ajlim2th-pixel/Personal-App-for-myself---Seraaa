@@ -1,11 +1,8 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import WalletInsights from "./WalletInsights";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import WalletGrid from "@/components/WalletGrid";
 
@@ -48,32 +45,21 @@ function EntryForm({
 }) {
   const original = action?.entry;
 
-  const removing =
-    action?.mode === "delete";
+  const removing = action?.mode === "delete";
 
-  const [kind, setKind] =
-    useState<EntryKind>(
-      original?.kind ?? "expense",
-    );
+  const [kind, setKind] = useState<EntryKind>(original?.kind ?? "expense");
 
-  const [wallet, setWallet] =
-    useState<WalletId>(
-      original?.wallet ?? "cash",
-    );
+  const [wallet, setWallet] = useState<WalletId>(original?.wallet ?? "cash");
 
-  const [busy, setBusy] =
-    useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const [error, setError] =
-    useState("");
+  const [error, setError] = useState("");
 
-  const [message, setMessage] =
-    useState("");
+  const [message, setMessage] = useState("");
 
   const locked = useRef(false);
 
-  const dialog =
-    useRef<HTMLDialogElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
 
   const title = removing
     ? "Delete transaction?"
@@ -89,9 +75,7 @@ function EntryForm({
     return () => node?.close();
   }, []);
 
-  async function submit(
-    event: FormEvent<HTMLFormElement>,
-  ) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!ready || locked.current) {
@@ -102,8 +86,7 @@ function EntryForm({
 
     const data = new FormData(form);
 
-    const value = (key: string) =>
-      String(data.get(key) ?? "");
+    const value = (key: string) => String(data.get(key) ?? "");
 
     locked.current = true;
 
@@ -113,9 +96,7 @@ function EntryForm({
 
     try {
       if (removing && original) {
-        await deleteFinanceEntry(
-          original,
-        );
+        await deleteFinanceEntry(original);
       } else {
         await saveFinanceEntry(
           {
@@ -133,23 +114,15 @@ function EntryForm({
       if (close) {
         close();
       } else {
-        for (const key of [
-          "amount",
-          "note",
-        ]) {
-          const input =
-            form.elements.namedItem(key);
+        for (const key of ["amount", "note"]) {
+          const input = form.elements.namedItem(key);
 
-          if (
-            input instanceof HTMLInputElement
-          ) {
+          if (input instanceof HTMLInputElement) {
             input.value = "";
           }
         }
 
-        setMessage(
-          kindLabels[kind] + " recorded.",
-        );
+        setMessage(kindLabels[kind] + " recorded.");
       }
     } catch (e) {
       setError(financeError(e));
@@ -160,13 +133,8 @@ function EntryForm({
   }
 
   const form = (
-    <form
-      aria-label={title}
-      onSubmit={submit}
-    >
-      <h3 className="mb-3 font-semibold">
-        {title}
-      </h3>
+    <form aria-label={title} onSubmit={submit}>
+      <h3 className="mb-3 font-semibold">{title}</h3>
 
       {original && (
         <p className="mb-4 text-sm text-emerald-100/80">
@@ -195,48 +163,32 @@ function EntryForm({
           <>
             <label>
               Type
-
               <select
                 className={field}
                 value={kind}
-                disabled={
-                  kind !== "expense" &&
-                  kind !== "income"
-                }
+                disabled={kind !== "expense" && kind !== "income"}
                 onChange={(event) => {
-                  const next =
-                    event.target.value as EntryKind;
+                  const next = event.target.value as EntryKind;
 
                   setKind(next);
 
-                  if (
-                    next === "income" &&
-                    wallet === "spaylaterPayable"
-                  ) {
+                  if (next === "income" && wallet === "spaylaterPayable") {
                     setWallet("cash");
                   }
                 }}
               >
-                <option value="expense">
-                  Expense
-                </option>
+                <option value="expense">Expense</option>
 
-                <option value="income">
-                  Income
-                </option>
+                <option value="income">Income</option>
 
-                {kind !== "expense" &&
-                  kind !== "income" && (
-                    <option value={kind}>
-                      {kindLabels[kind]}
-                    </option>
-                  )}
+                {kind !== "expense" && kind !== "income" && (
+                  <option value={kind}>{kindLabels[kind]}</option>
+                )}
               </select>
             </label>
 
             <label>
               Amount (₱)
-
               <input
                 className={field}
                 name="amount"
@@ -246,44 +198,26 @@ function EntryForm({
                 step="0.01"
                 inputMode="decimal"
                 placeholder="0.00"
-                defaultValue={
-                  original
-                    ? (
-                        original.cents / 100
-                      ).toFixed(2)
-                    : ""
-                }
+                defaultValue={original ? (original.cents / 100).toFixed(2) : ""}
               />
             </label>
 
             <label>
-              {kind === "settlement"
-                ? "Pay from"
-                : "Wallet"}
+              {kind === "settlement" ? "Pay from" : "Wallet"}
 
               <select
                 className={field}
                 value={wallet}
-                onChange={(event) =>
-                  setWallet(
-                    event.target.value as WalletId,
-                  )
-                }
+                onChange={(event) => setWallet(event.target.value as WalletId)}
               >
                 {walletIds
                   .filter(
                     (id) =>
                       id !== "spaylaterPayable" ||
-                      (
-                        kind !== "income" &&
-                        kind !== "settlement"
-                      ),
+                      (kind !== "income" && kind !== "settlement"),
                   )
                   .map((id) => (
-                    <option
-                      key={id}
-                      value={id}
-                    >
+                    <option key={id} value={id}>
                       {walletNames[id]}
                     </option>
                   ))}
@@ -292,45 +226,34 @@ function EntryForm({
 
             <label>
               Category
-
               <input
                 className={field}
                 name="category"
                 list="finance-categories"
                 required
                 maxLength={50}
-                defaultValue={
-                  original?.category ??
-                  "General"
-                }
+                defaultValue={original?.category ?? "General"}
               />
             </label>
 
             <label>
               Date
-
               <input
                 className={field}
                 name="date"
                 type="date"
                 required
-                defaultValue={
-                  original?.date ??
-                  localDate()
-                }
+                defaultValue={original?.date ?? localDate()}
               />
             </label>
 
             <label>
               Note (optional)
-
               <input
                 className={field}
                 name="note"
                 maxLength={240}
-                defaultValue={
-                  original?.note ?? ""
-                }
+                defaultValue={original?.note ?? ""}
               />
             </label>
           </>
@@ -340,11 +263,9 @@ function EntryForm({
           type="submit"
           className={
             button +
-            (
-              removing
-                ? " bg-rose-300 text-rose-950"
-                : " bg-emerald-200 text-emerald-950"
-            )
+            (removing
+              ? " bg-rose-300 text-rose-950"
+              : " bg-emerald-200 text-emerald-950")
           }
         >
           {busy
@@ -358,19 +279,13 @@ function EntryForm({
       </fieldset>
 
       {error && (
-        <p
-          role="alert"
-          className="mt-2 text-amber-200"
-        >
+        <p role="alert" className="mt-2 text-amber-200">
           {error}
         </p>
       )}
 
       {message && (
-        <p
-          role="status"
-          className="mt-2 text-emerald-200"
-        >
+        <p role="status" className="mt-2 text-emerald-200">
           {message}
         </p>
       )}
@@ -380,10 +295,7 @@ function EntryForm({
           type="button"
           disabled={busy}
           onClick={close}
-          className={
-            button +
-            " mt-2 w-full border border-emerald-300/25"
-          }
+          className={button + " mt-2 w-full border border-emerald-300/25"}
         >
           Cancel
         </button>
@@ -413,168 +325,157 @@ function EntryForm({
   );
 }
 
-export default function ExpensesSection() {
-  const finance = useFinance(true);
+export default function ExpensesSection({
+  today,
+  tab,
+}: {
+  today: string;
+  tab: "Accounts" | "Insights" | "Plan";
+}) {
+  const finance = useFinance(tab === "Accounts");
 
-  const [action, setAction] =
-    useState<Action | null>(null);
+  const [action, setAction] = useState<Action | null>(null);
 
   return (
     <article className="glass-card pointer-events-auto col-span-full">
-      {/* Overall net worth */}
+      <nav className="section-switch" aria-label="Wallet sections">
+        {(["Accounts", "Insights", "Plan"] as const).map((name) => (
+          <a
+            key={name}
+            aria-current={tab === name ? "page" : undefined}
+            href={
+              name === "Accounts"
+                ? "#expenses"
+                : "#wallet-" + name.toLowerCase()
+            }
+          >
+            {name}
+          </a>
+        ))}
+      </nav>
+      {tab !== "Accounts" ? (
+        <WalletInsights today={today} net={finance.netWorth} tab={tab} />
+      ) : (
+        <>
+          {/* Overall net worth */}
 
-      <div>
-        <p className="metric-label">
-          Overall net worth
-        </p>
+          <div>
+            <p className="metric-label">Overall net worth</p>
 
-        <p className="mt-1 break-all text-4xl font-semibold tracking-tight text-emerald-100 tabular-nums">
-          {finance.netWorth === null
-            ? "—"
-            : php(finance.netWorth)}
-        </p>
+            <p className="mt-1 break-all text-4xl font-semibold tracking-tight text-emerald-100 tabular-nums">
+              {finance.netWorth === null ? "—" : php(finance.netWorth)}
+            </p>
 
-        {finance.cached && (
-          <p className="text-xs">
-            Cached data. Changes require a
-            connection.
-          </p>
-        )}
-
-        {finance.balanceError && (
-          <p role="alert">
-            {finance.balanceError}
-          </p>
-        )}
-      </div>
-
-      {/* Four wallet cards */}
-
-      <WalletGrid
-        balances={finance.balances}
-      />
-
-      {/* New transaction */}
-
-      <section className="border-t border-emerald-300/15 pt-4">
-        <datalist id="finance-categories">
-          {[
-            "General",
-            "Food",
-            "Transport",
-            "Bills",
-            "Shopping",
-            "Health",
-            "Salary",
-            "Freelance",
-          ].map((name) => (
-            <option
-              key={name}
-              value={name}
-            />
-          ))}
-        </datalist>
-
-        <EntryForm
-          ready={!!finance.balances}
-        />
-      </section>
-
-      {/* Transaction history */}
-
-      <section className="border-t border-emerald-300/15 pt-4">
-        <h3 className="font-semibold">
-          Recent transactions
-        </h3>
-
-        {finance.feedError ? (
-          <p role="alert">
-            {finance.feedError}
-          </p>
-        ) : !finance.recent ? (
-          <p>Waiting for transactions…</p>
-        ) : (
-          !finance.recent.length && (
-            <p>No transactions yet.</p>
-          )
-        )}
-
-        <ul className="divide-y divide-emerald-300/15">
-          {finance.recent?.map((entry) => (
-            <li
-              key={entry.id}
-              className="py-3"
-            >
-              <div className="flex flex-wrap justify-between gap-2 font-semibold">
-                <span>
-                  {entry.category}
-                </span>
-
-                <span className="tabular-nums">
-                  {php(entry.cents)}
-                </span>
-              </div>
-
-              <p className="text-sm text-emerald-100/70">
-                {entry.date}
-                {" · "}
-                {walletNames[entry.wallet]}
-                {" · "}
-                {kindLabels[entry.kind]}
+            {finance.cached && (
+              <p className="text-xs">
+                Cached data. Changes require a connection.
               </p>
+            )}
 
-              {entry.note && (
-                <p className="mt-1 break-words text-sm">
-                  {entry.note}
-                </p>
-              )}
+            {finance.balanceError && <p role="alert">{finance.balanceError}</p>}
+          </div>
 
-              <div className="mt-2 flex gap-2">
-                <button
-                  type="button"
-                  className={
-                    button +
-                    " bg-emerald-300/10 text-emerald-200"
-                  }
-                  onClick={() =>
-                    setAction({
-                      entry,
-                      mode: "edit",
-                    })
-                  }
-                >
-                  Edit
-                </button>
+          {/* Four wallet cards */}
 
-                <button
-                  type="button"
-                  className={
-                    button +
-                    " bg-rose-300/10 text-rose-200"
-                  }
-                  onClick={() =>
-                    setAction({
-                      entry,
-                      mode: "delete",
-                    })
-                  }
-                >
-                  Delete
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+          <WalletGrid balances={finance.balances} />
 
-      {/* Edit and delete dialogs */}
+          {/* New transaction */}
 
-      {action && (
-        <EntryForm
-          action={action}
-          ready={!!finance.balances}
-          close={() => setAction(null)}
-        />
+          <section className="border-t border-emerald-300/15 pt-4">
+            <datalist id="finance-categories">
+              {[
+                "General",
+                "Food",
+                "Transport",
+                "Bills",
+                "Shopping",
+                "Health",
+                "Salary",
+                "Freelance",
+              ].map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+
+            <EntryForm ready={!!finance.balances} />
+          </section>
+
+          {/* Transaction history */}
+
+          <section className="border-t border-emerald-300/15 pt-4">
+            <h3 className="font-semibold">Recent transactions</h3>
+
+            {finance.feedError ? (
+              <p role="alert">{finance.feedError}</p>
+            ) : !finance.recent ? (
+              <p>Waiting for transactions…</p>
+            ) : (
+              !finance.recent.length && <p>No transactions yet.</p>
+            )}
+
+            <ul className="divide-y divide-emerald-300/15">
+              {finance.recent?.map((entry) => (
+                <li key={entry.id} className="py-3">
+                  <div className="flex flex-wrap justify-between gap-2 font-semibold">
+                    <span>{entry.category}</span>
+
+                    <span className="tabular-nums">{php(entry.cents)}</span>
+                  </div>
+
+                  <p className="text-sm text-emerald-100/70">
+                    {entry.date}
+                    {" · "}
+                    {walletNames[entry.wallet]}
+                    {" · "}
+                    {kindLabels[entry.kind]}
+                  </p>
+
+                  {entry.note && (
+                    <p className="mt-1 break-words text-sm">{entry.note}</p>
+                  )}
+
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      className={button + " bg-emerald-300/10 text-emerald-200"}
+                      onClick={() =>
+                        setAction({
+                          entry,
+                          mode: "edit",
+                        })
+                      }
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      className={button + " bg-rose-300/10 text-rose-200"}
+                      onClick={() =>
+                        setAction({
+                          entry,
+                          mode: "delete",
+                        })
+                      }
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* Edit and delete dialogs */}
+
+          {action && (
+            <EntryForm
+              action={action}
+              ready={!!finance.balances}
+              close={() => setAction(null)}
+            />
+          )}
+        </>
       )}
     </article>
   );

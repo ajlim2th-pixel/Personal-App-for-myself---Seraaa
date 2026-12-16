@@ -161,7 +161,7 @@ function balancesOf(
   return result;
 }
 
-function read(
+export function readFinanceEntry(
   id: string,
   data: DocumentData,
 ): FinanceEntry {
@@ -263,7 +263,7 @@ function prepare(
     date: input.date,
   };
 
-  read("", row);
+  readFinanceEntry("", row);
 
   return row;
 }
@@ -342,7 +342,7 @@ async function commit(
         );
       }
 
-      const current = read(
+      const current = readFinanceEntry(
         ref.id,
         saved,
       );
@@ -531,7 +531,7 @@ export function useFinance(
         try {
           const rows = snap.docs.map(
             (item) =>
-              read(item.id, item.data()),
+              readFinanceEntry(item.id, item.data()),
           );
 
           setRecent(

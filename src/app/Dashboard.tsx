@@ -6,7 +6,9 @@ import CalendarSection from "@/components/CalendarSection";
 import ExpensesSection from "@/components/ExpensesSection";
 import GradesSection from "@/components/GradesSection";
 
+import AttendanceSection from "@/components/AttendanceSection";
 import FloatingNav, {
+  AcademicNav,
   views,
   type View,
 } from "@/components/FloatingNav";
@@ -214,6 +216,7 @@ export default function Dashboard() {
   const [view, setView] =
     useState<View>("Overview");
 
+  const [walletTab, setWalletTab] = useState<"Accounts" | "Insights" | "Plan">("Accounts");
   useEffect(() => {
     function syncView() {
       const hash = window.location.hash
@@ -225,7 +228,11 @@ export default function Dashboard() {
           item.toLowerCase() === hash,
       );
 
-      setView(selected ?? "Overview");
+      const tab = hash === "wallet-plan" ? "Plan"
+        : hash === "wallet-insights" ? "Insights" : "Accounts";
+      setWalletTab(tab);
+      setView(tab !== "Accounts" || hash === "wallet"
+        ? "Expenses" : selected ?? "Overview");
     }
 
     syncView();
@@ -245,7 +252,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [view]);
+  }, [view, walletTab]);
 
   return (
     <>
@@ -284,7 +291,9 @@ export default function Dashboard() {
             </header>
           )}
 
+          <AcademicNav active={view} />
           <div className="bento-grid">
+            {view === "Attendance" && <AttendanceSection planner={planner} />}
             {view === "Overview" && (
               <OverviewSummary
                 planner={planner}
@@ -292,7 +301,7 @@ export default function Dashboard() {
             )}
 
             {view === "Expenses" && (
-              <ExpensesSection />
+              <ExpensesSection today={planner.today} tab={walletTab} />
             )}
 
             {view === "Calendar" && (

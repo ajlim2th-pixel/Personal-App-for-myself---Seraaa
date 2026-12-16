@@ -70,6 +70,9 @@ export function getOwnerFirestore(): Firestore {
 
 export type OwnerCollection =
   | "expenses"
+  | "attendance"
+  | "attendanceLimits"
+  | "walletPlan"
   | "accounts"
   | "reminders"
   | "schedule"
