@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import CalendarSection from "@/components/CalendarSection";
 import ExpensesSection from "@/components/ExpensesSection";
+import GradesSection from "@/components/GradesSection";
 
 import FloatingNav, {
   views,
@@ -312,6 +313,10 @@ export default function Dashboard() {
                   />
                 </div>
               </>
+            )}
+
+            {view === "Grades" && (
+              <GradesSection planner={planner} />
             )}
 
             {view === "Outputs" && (

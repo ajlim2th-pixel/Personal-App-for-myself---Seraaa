@@ -22,7 +22,8 @@ export type Page =
   | "Wallet"
   | "Calendar"
   | "Schedule"
-  | "Outputs";
+  | "Outputs"
+  | "Grades";
 
 export type ChatRequest = {
   message: string;

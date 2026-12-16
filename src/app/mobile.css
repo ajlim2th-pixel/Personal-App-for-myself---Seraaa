@@ -584,7 +584,7 @@
 
   body .nav-pill {
     width:
-      min(450px, calc(100% - 16px));
+      min(490px, calc(100% - 12px));
 
     gap: 0;
     padding: 4px;
@@ -602,7 +602,7 @@
     border-radius: 15px;
 
     font-size:
-      clamp(0.625rem, 2.8vw, 0.75rem);
+      clamp(9px, 2.5vw, 12px);
   }
 
   body .nav-link:active {

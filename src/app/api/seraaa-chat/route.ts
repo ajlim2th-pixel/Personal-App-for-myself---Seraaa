@@ -27,7 +27,7 @@ export const maxDuration = 45;
 
 const PRIMARY = "gemini-3.5-flash-lite";
 
-const FALLBACK = "gemma-4-31b-it";
+const FALLBACK = "gemini-3.1-flash-lite";
 
 const pages: Page[] = [
   "Overview",
@@ -35,6 +35,7 @@ const pages: Page[] = [
   "Calendar",
   "Schedule",
   "Outputs",
+  "Grades",
 ];
 
 const providerCooldown =
@@ -274,6 +275,7 @@ async function release(
 class ProviderError extends Error {
   constructor(public status: number) {
     super("AI provider unavailable");
+    this.name = "ProviderError";
   }
 }
 
@@ -307,7 +309,7 @@ async function generate(
   input: ChatRequest,
   signal: AbortSignal,
 ): Promise<Answer> {
-  const structured = model === PRIMARY;
+  const structured = model === PRIMARY || model === FALLBACK;
 
   const contents = [
     ...input.history.map((item) => ({
@@ -420,8 +422,9 @@ export async function POST(request: Request) {
   const primary =
     process.env.SERAAA_PRIMARY_MODEL ?? PRIMARY;
 
-  const fallback =
-    process.env.SERAAA_FALLBACK_MODEL ?? FALLBACK;
+  // Accept deployments still configured with the former Gemma fallback.
+  const configured = process.env.SERAAA_FALLBACK_MODEL;
+  const fallback = configured === "gemma-4-31b-it" ? FALLBACK : configured ?? FALLBACK;
 
   if (
     !apiKey ||
@@ -549,6 +552,7 @@ export async function POST(request: Request) {
     granted = true;
 
     let lastStatus = 503;
+    let attempted = false;
 
     for (const model of [primary, fallback]) {
       if (request.signal.aborted) {
@@ -562,11 +566,11 @@ export async function POST(request: Request) {
         (providerCooldown.get(model) ?? 0) >
         Date.now()
       ) {
-        lastStatus = 429;
-
         continue;
       }
 
+      attempted = true;
+      const started = Date.now();
       try {
         const answer = await generate(
           model,
@@ -580,8 +584,15 @@ export async function POST(request: Request) {
         const status =
           error instanceof ProviderError
             ? error.status
-            : 503;
+            : error instanceof Error && error.name === "TimeoutError"
+              ? 408
+              : 503;
 
+        if (request.signal.aborted) return failure("Request cancelled.", 408);
+        console.warn("[Seraaa] Provider failed", {
+          model, status, elapsedMs: Date.now() - started,
+          reason: error instanceof Error ? error.name : "unknown",
+        });
         lastStatus = status;
 
         if (status === 422) {
@@ -603,6 +614,7 @@ export async function POST(request: Request) {
 
         const recoverable =
           status === 429 ||
+          status === 400 ||
           status === 404 ||
           status === 408 ||
           status >= 500;
@@ -619,6 +631,9 @@ export async function POST(request: Request) {
       }
     }
 
+    if (!attempted) return failure("Both AI models are cooling down. Try again in a minute.", 503);
+    if (lastStatus === 408) return failure("The AI took too long to respond. Please try again.", 504);
+    if (lastStatus === 502) return failure("I couldn't read the AI response. Please try again.", 502);
     return failure(
       lastStatus === 429
         ? "My AI quota needs a breather, Boss. Local commands are still available."

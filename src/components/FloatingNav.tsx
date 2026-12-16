@@ -4,6 +4,7 @@ export const views = [
   "Calendar",
   "Schedule",
   "Outputs",
+  "Grades",
 ] as const;
 
 export type View =
@@ -24,6 +25,9 @@ const paths: Record<View, string> = {
 
   Outputs:
     "M5 3h10l4 4v14H5z M14 3v5h5 M8 14l2.5 2.5L16 11",
+
+  Grades:
+    "M2 8l10-5 10 5-10 5L2 8z M6 10v6c3 4 9 4 12 0v-6 M22 8v9",
 };
 
 export function SectionIcon({
