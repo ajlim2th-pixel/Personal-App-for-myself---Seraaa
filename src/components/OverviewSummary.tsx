@@ -45,7 +45,7 @@ function Card({
     view === "Outputs";
 
   return (
-    <article
+    <article data-card={view}
       className={
         "glass-card pointer-events-auto " +
         (
@@ -141,8 +141,9 @@ function Summary({
 }
 
 export default function OverviewSummary({
-  planner,
+  planner, hidden,
 }: {
+  hidden: boolean;
   planner: Planner;
 }) {
   const finance = useFinance(false);
@@ -200,7 +201,7 @@ export default function OverviewSummary({
           <p className="mt-1 break-all text-4xl font-semibold tracking-tight text-emerald-100 tabular-nums">
             {finance.netWorth === null
               ? "—"
-              : php(finance.netWorth)}
+              : hidden ? "••••" : php(finance.netWorth)}
           </p>
         </div>
 
@@ -218,7 +219,7 @@ export default function OverviewSummary({
 
               <dd className="mt-1 break-all text-lg font-semibold tabular-nums">
                 {finance.balances
-                  ? php(finance.balances[id])
+                  ? hidden ? "••••" : php(finance.balances[id])
                   : "—"}
               </dd>
             </div>

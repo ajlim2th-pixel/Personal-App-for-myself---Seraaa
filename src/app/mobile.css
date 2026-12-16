@@ -670,3 +670,33 @@
 
 .shell [aria-label^="Reminders,"] > span { right:0; }
 .phase-panel input[type=date] { appearance:none; }
+
+.library-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}
+.library .glass-card{gap:14px}
+.library h2,.library h3,.note-preview h1{font-weight:700;font-size:1.15rem}
+.library textarea{display:block;width:100%;border:1px solid #6cf7b734;background:#04130e;border-radius:12px;padding:12px;color:white;margin-top:4px;font-size:16px}
+.library button:not(.save),.library a:not(nav a){color:#97faca;font-weight:600}
+.library a:not(nav a){display:inline-flex;align-items:center;min-height:44px;text-decoration:underline}
+.library progress{width:100%;accent-color:#89f7be}
+.library .shortcut{padding:8px 12px;background:#8cffc710;border-radius:12px}
+.note-preview{min-width:0;overflow:auto;line-height:1.7}
+.note-preview pre{overflow:auto;background:#030e0a;border-radius:10px;padding:12px}
+.note-preview ul,.note-preview ol{list-style:revert;padding-left:22px}
+.note-preview p{margin:8px 0}
+.shell[data-theme=Ocean]{--accent:#84daff;--tint:#0b1e2a}
+.shell[data-theme=Lavender]{--accent:#d6b9ff;--tint:#20182c}
+.shell:is([data-theme=Ocean],[data-theme=Lavender]) :is(.view-title,.metric-label,.card-icon){color:var(--accent)}
+.shell:is([data-theme=Ocean],[data-theme=Lavender]) .glass-card{border-color:color-mix(in srgb,var(--accent) 35%,transparent);background:color-mix(in srgb,var(--tint) 90%,transparent)}
+.shell:is([data-theme=Ocean],[data-theme=Lavender]) .save{background:var(--accent)}
+.shell[data-first=Schedule] [data-card=Schedule],.shell[data-first=Calendar] [data-card=Calendar],.shell[data-first=Outputs] [data-card=Outputs]{order:-1}
+@media(min-width:761px){
+.shell[data-layout=Equal] [data-card],.shell[data-first=Outputs]:not([data-layout="Full width"]) [data-card]{grid-column:span 6}
+.shell[data-layout="Full width"] [data-card]{grid-column:1/-1}
+}
+@media(max-width:760px){
+.library-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+.library .glass-card{padding:14px;gap:12px}
+.library .section-switch a{font-size:clamp(10px,2.8vw,13px);min-height:44px}
+body .nav-link{font-size:clamp(10px,2.65vw,12px)}
+body .nav-link:nth-child(4){flex:1.35}
+}

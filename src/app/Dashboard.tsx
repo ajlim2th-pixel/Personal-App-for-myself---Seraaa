@@ -6,6 +6,9 @@ import CalendarSection from "@/components/CalendarSection";
 import ExpensesSection from "@/components/ExpensesSection";
 import FocusSection from "@/components/FocusSection";
 import { useFocusClock } from "@/hooks/useFocusClock";
+import {lazy,Suspense} from "react";
+import {useRecords} from "@/hooks/useRecords";
+import type {Preferences} from "@/components/Library";
 import GradesSection from "@/components/GradesSection";
 
 import AttendanceSection from "@/components/AttendanceSection";
@@ -37,6 +40,7 @@ import {
 
 import "./mobile.css";
 
+const Library=lazy(()=>import("@/components/Library"));
 function CompactWeek({
   planner,
 }: {
@@ -215,6 +219,20 @@ function CompactWeek({
 export default function Dashboard() {
   const planner = usePlanner();
   const clock = useFocusClock();
+  const settings=useRecords<Preferences>("preferences");
+  const prefs=settings.rows?.dashboard;
+  const [page,setPage]=useState("notes");
+  useEffect(()=>{
+    function keys(e:KeyboardEvent){
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){
+        e.preventDefault();
+        window.location.hash="search";
+        document.getElementById("library-search")?.focus();
+      }
+    }
+    window.addEventListener("keydown",keys);
+    return ()=>window.removeEventListener("keydown",keys);
+  },[]);
   const [focusTab, setFocusTab] = useState<"Timer" | "Habits" | "Study plan">("Timer");
 
   const [view, setView] =
@@ -227,6 +245,9 @@ export default function Dashboard() {
         .slice(1)
         .toLowerCase();
 
+      if(["more","archive","notes","projects","settings","search"].includes(hash)){
+        setPage(hash==="more"?"notes":hash);setView("More");return;
+      }
       const focus = hash === "habits" ? "Habits" : hash === "study-plan" ? "Study plan" : "Timer";
       setFocusTab(focus);
       if (focus !== "Timer") {
@@ -262,15 +283,18 @@ export default function Dashboard() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [view, walletTab, focusTab]);
+  }, [view, walletTab, focusTab,page]);
 
   return (
     <>
-      <SpaceBackground mode="auto" />
+      {prefs?.motion!=="Off"&&<SpaceBackground mode={prefs?.motion==="Dim"?"dim":"auto"} />}
 
       <div
         className="shell pointer-events-none relative z-10"
         data-view={view}
+        data-theme={prefs?.theme}
+        data-layout={prefs?.layout}
+        data-first={prefs?.first}
       >
         <main
           className="view-enter"
@@ -282,7 +306,7 @@ export default function Dashboard() {
                 <h1 className="view-title">
                   {view === "Expenses"
                     ? "Wallet"
-                    : view}
+                    : view==="More"?"More":view}
                 </h1>
 
                 <p className="metric-label">
@@ -301,12 +325,14 @@ export default function Dashboard() {
             </header>
           )}
 
+          {view==="Overview"&&prefs?.greeting&&<p className="mb-4 text-emerald-200 break-words">{prefs.greeting}</p>}
           <AcademicNav active={view} />
           <div className="bento-grid">
+            {view==="More"&&<Suspense fallback={<p className="col-span-full">Loading…</p>}><Library page={page} planner={planner} settings={settings}/></Suspense>}
             {view === "Focus" && <FocusSection planner={planner} clock={clock} tab={focusTab} />}
             {view === "Attendance" && <AttendanceSection planner={planner} />}
             {view === "Overview" && (
-              <OverviewSummary
+              <OverviewSummary hidden={!settings.rows||!!prefs?.hidden}
                 planner={planner}
               />
             )}

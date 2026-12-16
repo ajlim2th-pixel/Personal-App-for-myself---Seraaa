@@ -25,7 +25,8 @@ export type Page =
   | "Outputs"
   | "Grades"
   | "Attendance"
-  | "Focus";
+  | "Focus"
+  | "More";
 
 export type ChatRequest = {
   message: string;
