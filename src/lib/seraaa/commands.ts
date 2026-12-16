@@ -36,6 +36,19 @@ const routes = new Map([
   ["focus", "focus"],
   ["study planner", "study-plan"],
   ["habits", "habits"],
+  ["study", "study-plan"],
+  ["study plan", "study-plan"],
+  ["wallet plan", "wallet-plan"],
+  ["wallet insights", "wallet-insights"],
+  ["notes", "notes"],
+  ["projects", "projects"],
+  ["archive", "archive"],
+  ["settings", "settings"],
+  ["search", "search"],
+  ["weekly report", "reports"],
+  ["weekly reports", "reports"],
+  ["reports", "reports"],
+  ["last weeks report", "last-week"],
 ]);
 
 export const clean = (text: string) =>
@@ -49,6 +62,14 @@ export const clean = (text: string) =>
       "",
     )
     .replace(/^please | please$/g, "");
+
+export function navigationTarget(q: string) {
+  q = q.replace(/^(?:can|could|would) you (?:please )?/, "");
+  const target =
+    /^(?:open|show|go to|take me to|buksan)(?: my| the| ang)? (.+)$/.exec(q)?.[1] ??
+    (q === "go home" ? "home" : "");
+  return routes.get(target);
+}
 
 function list(
   rows: PlannerItem[] | null | undefined,
@@ -113,11 +134,7 @@ export async function local(
 
   // Navigation
 
-  const target =
-    /^(?:open|show|go to|take me to|buksan)(?: my| the| ang)? (.+)$/.exec(q)?.[1] ??
-    (q === "go home" ? "home" : "");
-
-  const hash = routes.get(target);
+  const hash = navigationTarget(q);
 
   if (hash) {
     actions.go(hash);
@@ -216,28 +233,6 @@ export async function local(
     );
   }
 
-  // Unavailable study features
-
-  if (
-    /^(study|flashcards?)$/.test(target) ||
-    /flash ?cards?|study streak|reviews due/.test(q)
-  ) {
-    return say(
-      "I can't see a study or flashcard module in this build.",
-    );
-  }
-
-  // Budget information
-
-  if (
-    /\bbudget\b/.test(q) &&
-    /my|left|remaining|ko/.test(q)
-  ) {
-    return say(
-      "There's no saved budget target here. I can check your wallet or spending.",
-    );
-  }
-
   // Wallet and spending information
 
   if (
@@ -324,16 +319,6 @@ export async function local(
       rows.length
         ? "neutral"
         : "happy",
-    );
-  }
-
-  // Productivity
-
-  if (
-    /productive|completed today|finished today/.test(q)
-  ) {
-    return say(
-      "I don't have completion timestamps, so I can't measure today's productivity.",
     );
   }
 
@@ -454,6 +439,8 @@ export async function local(
 export function reaction(
   context: Context,
   previousPending: number | null,
+  seen: (id: string) => boolean,
+  name = "Alwyn",
 ): {
   id: string;
   answer: Answer;
@@ -494,7 +481,8 @@ export function reaction(
       (item) =>
         itemTime(item) > context.now &&
         itemTime(item) - context.now <=
-          900_000,
+          900_000 &&
+        !seen(item.source + "-" + item.id + "-" + item.when),
     );
 
   if (approaching) {
@@ -515,16 +503,33 @@ export function reaction(
       approaching.title.slice(0, 100) +
         " is coming up in " +
         minutes +
-        " minutes, Alwyn.",
+        (minutes === 1 ? " minute, " : " minutes, ") + name + ".",
     );
   }
 
-  // Late-night reaction
+  // Use Manila time for the daily briefing and Sunday recap.
 
   const hour = new Date(
     context.now + 28_800_000,
   ).getUTCHours();
 
+  const briefing = "briefing-" + context.today;
+  if (hour >= 5 && hour < 12 && !seen(briefing)) {
+    return make(briefing, "happy", "Good morning.");
+  }
+
+  const deadline = context.pending?.find((item) => {
+    const wait = itemTime(item) - context.now;
+    return wait > 900_000 && wait <= 6 * 3600_000 &&
+      !seen("due-" + item.id + "-" + item.when);
+  });
+  if (deadline) {
+    return make("due-" + deadline.id + "-" + deadline.when, "thinking",
+      deadline.title.slice(0, 80) + " is due at " + clockLabel(deadline.when.slice(11)) + ".");
+  }
+  if (context.day === 0 && hour >= 17) {
+    return make("report-" + context.today, "happy", "Your weekly report is ready under More. Ask me for a weekly recap.");
+  }
   if (hour < 3) {
     return make(
       "late-" + context.today,
@@ -533,11 +538,13 @@ export function reaction(
     );
   }
 
+  if (seen(briefing)) return null;
+
   // Daily greeting
 
   return make(
     "welcome-" + context.today,
     "happy",
-    "Welcome back, Alwyn. The command center is ready.",
+    "Welcome back, " + name + ". The command center is ready.",
   );
 }

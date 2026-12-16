@@ -200,6 +200,12 @@ export default function ReminderBanner({
   const count = upcoming.length;
   const content = (
     <>
+      {new Date(planner.today).getUTCDay() === 0 && (
+        <a className="mb-3 block rounded-xl bg-emerald-300/10 p-3 text-sm text-emerald-200"
+          href="#reports" onClick={() => setOpen(false)}>
+          View your Sunday report
+        </a>
+      )}
       <p className="font-semibold">Due within 48 hours</p>
       <ul className="my-2 max-h-64 space-y-2 overflow-auto text-sm">
         {upcoming.map((item) => (

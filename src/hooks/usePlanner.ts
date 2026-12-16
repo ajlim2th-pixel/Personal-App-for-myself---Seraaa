@@ -9,6 +9,7 @@ import {
   doc,
   onSnapshot,
   runTransaction,
+  serverTimestamp,
   updateDoc,
   type DocumentData,
 } from "firebase/firestore";
@@ -46,6 +47,7 @@ export interface PlannerItem extends ActivityFields {
   kind: ItemKind;
   source: Source;
   status: Status;
+  completedOn?: string;
 }
 
 export function itemKey(item: PlannerItem) {
@@ -127,6 +129,7 @@ function decode(id: string, source: Source, data: DocumentData): PlannerItem {
 
   return {
     id, kind, source, when,
+    completedOn: normalizedDate(data.completedAt).slice(0, 10),
     title: data.title,
     subject: typeof data.subject === "string" ? data.subject : "Personal",
     notes: typeof data.notes === "string" ? data.notes : "",
@@ -223,7 +226,10 @@ export async function saveItem(kind: ItemKind, fields: PlannerFields, original?:
 }
 
 export function setOutputStatus(id: string, status: Status) {
-  return updateDoc(doc(records("outputs"), id), { status });
+  return updateDoc(doc(records("outputs"), id), {
+    status,
+    completedAt: status === "Done" ? serverTimestamp() : deleteField(),
+  });
 }
 
 export function removeItem(item: PlannerItem) {

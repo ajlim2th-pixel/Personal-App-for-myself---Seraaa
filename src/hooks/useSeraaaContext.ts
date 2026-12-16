@@ -21,11 +21,11 @@ import {
   doc,
   getDocFromServer,
   getAggregateFromServer,
-  query,
-  sum,
-  where,
+  getDocsFromServer,
+  sum, where, query,
 } from "firebase/firestore";
 
+import { datedRecords } from "@/hooks/useRecords";
 import type { Page } from "@/lib/seraaa/types";
 
 export function useSeraaaContext(
@@ -123,10 +123,19 @@ export function useSeraaaContext(
         where("date", "<=", today),
       );
 
-      const snapshot =
-        await getAggregateFromServer(ref, {
-          cents: sum("cents"),
-        });
+      let cents: number;
+      try {
+        const snapshot = await getAggregateFromServer(ref, { cents: sum("cents") });
+        cents = snapshot.data().cents;
+      } catch (error) {
+        if ((error as { code?: string }).code !== "failed-precondition") throw error;
+        // A date-only query also works before the aggregate index is ready.
+        const rows = await getDocsFromServer(datedRecords("expenses", start, today));
+        cents = rows.docs.reduce((total, row) => {
+          const entry = row.data();
+          return total + (entry.kind === "expense" ? entry.cents : 0);
+        }, 0);
+      }
 
       return (
         "From " +
@@ -134,7 +143,7 @@ export function useSeraaaContext(
         " through " +
         today +
         ", logged expenses total " +
-        php(snapshot.data().cents) +
+        php(cents) +
         "."
       );
     }

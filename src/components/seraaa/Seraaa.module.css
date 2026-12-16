@@ -902,3 +902,50 @@
     transform: none !important;
   }
 }
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.suggestions button {
+  padding: 8px 11px;
+  border: 1px solid #80ffc254;
+  border-radius: 16px;
+  color: #acf7d4;
+  font-size: 12px;
+  background: #103426;
+}
+.suggestions button:hover,
+.review .suggestions button:first-child {
+  color: #052116;
+  background: #88efbe;
+}
+.review {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #80ffc238;
+  background: #0a241c;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.memory {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.help {
+  font-size: 13px;
+  color: #ceebdf;
+  line-height: 1.5;
+}
+.help summary {
+  cursor: pointer;
+  padding: 8px 0;
+  color: #acf7d4;
+}

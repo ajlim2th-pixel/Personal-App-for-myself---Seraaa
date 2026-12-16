@@ -16,7 +16,7 @@ type Meeting = {
   end: string;
   slot: string;
 };
-type RecordRow = Meeting & { mark: Mark };
+export type RecordRow = Meeting & { mark: Mark };
 
 export default function AttendanceSection({ planner }: { planner: Planner }) {
   const [selected, setDate] = useState("");

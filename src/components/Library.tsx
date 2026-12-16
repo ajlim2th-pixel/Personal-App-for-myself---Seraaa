@@ -8,6 +8,7 @@ import { courseName } from "@/lib/courses";
 import { courseList } from "@/lib/study";
 import type { Book } from "./GradesSection";
 
+import WeeklyReport from "./WeeklyReport";
 const Preview = lazy(() => import("./NotePreview"));
 export type Preferences = {
   theme: string;
@@ -19,7 +20,7 @@ export type Preferences = {
   units: number;
 };
 type Kind = "notes" | "projects" | "archive";
-type Entry = {
+export type Entry = {
   title: string;
   body: string;
   subject: string;
@@ -40,7 +41,7 @@ type Entry = {
   prereq: string;
   file?: { name: string; url: string } | null;
 };
-const tabs = ["notes", "projects", "archive", "settings", "search"];
+const tabs = ["notes", "projects", "archive", "reports", "settings", "search"];
 const labels = { notes: "note", projects: "project", archive: "course" };
 type Props = {
   page: string;
@@ -72,7 +73,7 @@ export default function Library({ page, planner, settings }: Props) {
             className="capitalize"
             href={"#" + t}
             key={t}
-            aria-current={page === t ? "page" : undefined}
+            aria-current={page === t || (page === "last-week" && t === "reports") ? "page" : undefined}
           >
             {t}
           </a>
@@ -81,7 +82,9 @@ export default function Library({ page, planner, settings }: Props) {
       {(issue || settings.error) && (
         <p role="alert">{issue || settings.error}</p>
       )}
-      {page === "settings" ? (
+      {page === "reports" || page === "last-week" ? (
+        <WeeklyReport key={page} previous={page === "last-week"} planner={planner} />
+      ) : page === "settings" ? (
         <article className="glass-card">
           <h2>Personalize your dashboard</h2>
           {settings.rows && (
@@ -195,6 +198,7 @@ function Search() {
           "Focus",
           "Habits",
           "Study-plan",
+          "Reports",
         ]
           .filter((x) => x.toLowerCase().includes(text.toLowerCase()))
           .map((x) => (

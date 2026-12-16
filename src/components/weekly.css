@@ -1,0 +1,153 @@
+.weekly {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.week-heading,
+.week-line,
+.week-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.week-heading,
+.week-line {
+  flex-wrap: wrap;
+}
+.week-heading h2 {
+  margin-top: 5px;
+}
+.week-actions .well {
+  padding: 6px 13px;
+  min-width: 44px;
+}
+.week-actions button:disabled {
+  opacity: 0.4;
+}
+.weekly .glass-card {
+  gap: 14px;
+}
+.weekly .week-overview {
+  background: linear-gradient(120deg, #10443188, transparent), #071812eb;
+}
+.week-stats,
+.week-split,
+.week-chart {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.week-stats b,
+.weekly strong {
+  display: block;
+  color: var(--accent, #a6f9cf);
+  font-size: clamp(21px, 2vw, 30px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.weekly small {
+  font-size: 12px;
+  color: #bad9cb;
+}
+.week-split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.week-line {
+  border-top: 1px solid #81ebbb24;
+  padding-top: 12px;
+}
+.week-line span {
+  flex: 1;
+}
+.week-line b {
+  font-variant-numeric: tabular-nums;
+}
+.week-chart {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.week-chart > div {
+  text-align: center;
+}
+.week-chart > div > div {
+  margin: 6px auto;
+  height: 94px;
+  max-width: 36px;
+  background: #ffffff0b;
+  border-radius: 7px;
+  overflow: hidden;
+  display: flex;
+  align-items: end;
+}
+.week-chart span {
+  width: 100%;
+  background: linear-gradient(var(--accent, #99ffcb), #199667);
+  border-radius: 6px;
+}
+@media (max-width: 760px) {
+  .library nav.section-switch {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .library nav.section-switch a {
+    font-size: 0.8rem;
+  }
+  .week-actions {
+    width: 100%;
+  }
+  .week-actions button:nth-child(2) {
+    flex: 1;
+  }
+  .week-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .week-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .weekly {
+    gap: 10px;
+  }
+}
+
+.weekly progress {
+  display: block;
+  margin-top: 6px;
+  height: 7px;
+  width: 100%;
+  border: none;
+  appearance: none;
+  background: #ffffff12;
+  accent-color: var(--accent, #88efbe);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.weekly progress::-webkit-progress-bar {
+  background: transparent;
+}
+.weekly progress::-webkit-progress-value {
+  background: var(--accent, #88efbe);
+  border-radius: 6px;
+}
+.weekly progress::-moz-progress-bar {
+  background: var(--accent, #88efbe);
+}
+.week-details {
+  font-size: 13px;
+  color: #bad9cb;
+}
+.week-details summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+.week-details p + p {
+  margin-top: 6px;
+}
+.weekly .glass-card {
+  overflow-wrap: anywhere;
+}

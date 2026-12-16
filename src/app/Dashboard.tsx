@@ -245,7 +245,7 @@ export default function Dashboard() {
         .slice(1)
         .toLowerCase();
 
-      if(["more","archive","notes","projects","settings","search"].includes(hash)){
+      if(["more","archive","notes","projects","settings","search","reports","last-week"].includes(hash)){
         setPage(hash==="more"?"notes":hash);setView("More");return;
       }
       const focus = hash === "habits" ? "Habits" : hash === "study-plan" ? "Study plan" : "Timer";
@@ -377,6 +377,8 @@ export default function Dashboard() {
       <FloatingNav active={view} />
 
       <SeraaaDeskbot
+        clock={clock}
+        privacy={!settings.rows || !!prefs?.hidden}
         planner={planner}
         view={view}
       />
