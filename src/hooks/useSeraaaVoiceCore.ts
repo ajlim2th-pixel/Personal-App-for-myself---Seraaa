@@ -77,6 +77,7 @@ const MAX_FAILURES = 5;
 
 const START_TIMEOUT = 12000;
 
+const PAUSE_MS = 2500;
 const FINAL_TIMEOUT = 10000;
 
 const STOP_TIMEOUT = 2000;
@@ -179,6 +180,18 @@ export function useSeraaaVoice(
     let sessionTimer = 0;
 
     let finalTimer = 0;
+    let pauseTimer = 0;
+    let pending = "";
+
+    function waitForContinuation(text: string) {
+      clearTimeout(pauseTimer);
+      if (!text) return;
+      pauseTimer = window.setTimeout(() => {
+        if (!alive || !owner || working || utterance) return;
+        stopRecognition();
+        handleCommand(text);
+      }, PAUSE_MS);
+    }
 
     let animationTimer = 0;
 
@@ -333,6 +346,8 @@ export function useSeraaaVoice(
     // =================================================
 
     function stopRecognition() {
+      clearTimeout(pauseTimer);
+      pending = "";
       clearListeningTimers();
 
       starting = false;
@@ -681,7 +696,7 @@ export function useSeraaaVoice(
         current.lang =
           latest.current.prefs.lang;
 
-        current.continuous = false;
+        current.continuous = true;
 
         current.interimResults = true;
 
@@ -753,7 +768,7 @@ export function useSeraaaVoice(
 
           setStatus("listening");
 
-          setTranscript("");
+          setTranscript(pending);
 
           debug(
             document.hidden
@@ -770,6 +785,7 @@ export function useSeraaaVoice(
 
         current.onspeechstart = () => {
           if (!active()) return;
+          clearTimeout(pauseTimer);
 
           clearTimeout(finalTimer);
 
@@ -783,8 +799,7 @@ export function useSeraaaVoice(
         current.onspeechend = () => {
           if (!active()) return;
 
-          setStatus("processing");
-
+          if (finalText && !interimText) return;
           clearTimeout(finalTimer);
 
           finalTimer =
@@ -832,7 +847,10 @@ export function useSeraaaVoice(
             .join(" ")
             .trim();
 
+          clearTimeout(finalTimer);
+          clearTimeout(pauseTimer);
           const combined = [
+            pending,
             finalText,
             interimText,
           ]
@@ -844,26 +862,8 @@ export function useSeraaaVoice(
 
           setIssue("");
 
-          if (
-            finalText &&
-            !interimText
-          ) {
-            finished = true;
-
-            clearListeningTimers();
-
-            const command = finalText;
-
-            debug(
-              "Final transcript received."
-            );
-
-            stopRecognition();
-
-            handleCommand(command);
-
-            return;
-          }
+          // Chrome can finalize several phrases within a single question.
+          if (combined && !interimText) waitForContinuation(combined);
 
           setStatus("listening");
         };
@@ -957,25 +957,19 @@ export function useSeraaaVoice(
           microphoneStopped =
             Promise.resolve(true);
 
-          setTranscript("");
+          if (!alive || !owner || working || utterance) return;
 
-          if (
-            !alive ||
-            !owner ||
-            working ||
-            utterance
-          ) {
-            return;
+          // Chrome may close a session mid-turn. Keep completed phrases
+          // through the restart, but never submit an unfinished fragment.
+          if (failed || interimText) {
+            clearTimeout(pauseTimer);
+            pending = "";
+            if (interimText) setIssue("I missed the end. Please repeat your question.");
+          } else if (finalText) {
+            pending = [pending, finalText].filter(Boolean).join(" ");
+            waitForContinuation(pending);
           }
-
-          if (
-            finalText &&
-            !interimText
-          ) {
-            handleCommand(finalText);
-
-            return;
-          }
+          setTranscript(pending);
 
           const duration =
             Date.now() - startedAt;
@@ -999,7 +993,7 @@ export function useSeraaaVoice(
             return;
           }
 
-          const delay = failed
+          const delay = pending ? 50 : failed
             ? Math.min(
                 500 *
                   Math.pow(
