@@ -19,20 +19,35 @@ const config = {
 
 const ownerUid = process.env.NEXT_PUBLIC_FIREBASE_OWNER_UID?.trim();
 
-export function getOwnerUid(): string {
+export function configuredOwner(): string {
   if (!ownerUid) {
     throw new Error("Set NEXT_PUBLIC_FIREBASE_OWNER_UID and restart Next.js.");
   }
   return ownerUid;
 }
 
+export function getWorkspaceUid() {
+  const uid = getClientAuth().currentUser?.uid;
+  if (!uid) throw new Error("Sign in to access your workspace.");
+  return uid;
+}
+export function isWorkspaceOwner() {
+  return getWorkspaceUid() === configuredOwner();
+}
 function getClientApp() {
   if (typeof window === "undefined") {
     throw new Error("The Firebase browser client requires a browser.");
   }
 
-  if (!config.apiKey || !config.authDomain || !config.projectId || !config.appId) {
-    throw new Error("Complete the Firebase web configuration and restart Next.js.");
+  if (
+    !config.apiKey ||
+    !config.authDomain ||
+    !config.projectId ||
+    !config.appId
+  ) {
+    throw new Error(
+      "Complete the Firebase web configuration and restart Next.js.",
+    );
   }
 
   return getApps().some((app) => app.name === "[DEFAULT]")
@@ -53,8 +68,8 @@ export function getOwnerFirestore(): Firestore {
   const app = getClientApp();
   const user = getAuth(app).currentUser;
 
-  if (!user || user.uid !== getOwnerUid()) {
-    throw new Error("Sign in with the command center owner account.");
+  if (!user) {
+    throw new Error("Sign in to your workspace.");
   }
 
   if (!client.commandCenterFirestore) {
@@ -86,5 +101,5 @@ export type OwnerCollection =
   | "outputs";
 
 export function ownerCollection(name: OwnerCollection) {
-  return collection(getOwnerFirestore(), "users", getOwnerUid(), name);
+  return collection(getOwnerFirestore(), "users", getWorkspaceUid(), name);
 }

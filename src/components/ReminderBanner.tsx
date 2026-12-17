@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRecords } from "@/hooks/useRecords";
 import type { Plan } from "@/lib/budget";
-import { getOwnerUid } from "@/lib/firebase";
+import { getWorkspaceUid } from "@/lib/firebase";
 import { clockLabel } from "@/data/schedule";
 import { itemKey, itemTime, type Planner } from "@/hooks/usePlanner";
 
@@ -67,7 +67,7 @@ export default function ReminderBanner({
         itemTime(b) >= planner.now && itemTime(b) <= planner.now + 48 * 3600000,
     ),
   ].sort((a, b) => itemTime(a) - itemTime(b));
-  const preference = `command-center:${getOwnerUid()}:notifications`;
+  const preference = `command-center:${getWorkspaceUid()}:notifications`;
   const [open, setOpen] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [available, setAvailable] = useState(false);

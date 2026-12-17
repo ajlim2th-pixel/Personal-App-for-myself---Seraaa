@@ -12,7 +12,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import type { Planner } from "@/hooks/usePlanner";
-import { getOwnerFirestore, getOwnerUid } from "@/lib/firebase";
+import { getOwnerFirestore, getWorkspaceUid } from "@/lib/firebase";
 
 import { courseId, courseName } from "@/lib/courses";
 
@@ -74,7 +74,7 @@ function fmt(n: number) {
 }
 
 function booksRef() {
-  return collection(getOwnerFirestore(), "users", getOwnerUid(), "gradebooks");
+  return collection(getOwnerFirestore(), "users", getWorkspaceUid(), "gradebooks");
 }
 
 const input =

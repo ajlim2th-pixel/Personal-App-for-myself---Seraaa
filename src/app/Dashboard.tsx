@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useState } from "react";
+import { isWorkspaceOwner, getClientAuth } from "@/lib/firebase";
 import CalendarSection from "@/components/CalendarSection";
 import ExpensesSection from "@/components/ExpensesSection";
 import FocusSection from "@/components/FocusSection";
@@ -220,9 +221,11 @@ export default function Dashboard() {
               </div>
             </header>
           )}
-          {view === "Overview" && prefs?.greeting && (
+          {view === "Overview" && (prefs?.greeting || !isWorkspaceOwner()) && (
             <p className="mb-4 text-emerald-200 break-words">
-              {prefs.greeting}
+              {prefs?.greeting ||
+                "Welcome, " +
+                  (getClientAuth().currentUser?.displayName || "friend")}
             </p>
           )}
           <AcademicNav active={view} />
@@ -264,12 +267,14 @@ export default function Dashboard() {
         </main>
       </div>
       <FloatingNav active={view} />
-      <SeraaaDeskbot
-        clock={clock}
-        privacy={hidden}
-        planner={planner}
-        view={view === "Notes" ? "More" : view}
-      />
+      {isWorkspaceOwner() && (
+        <SeraaaDeskbot
+          clock={clock}
+          privacy={hidden}
+          planner={planner}
+          view={view === "Notes" ? "More" : view}
+        />
+      )}
     </>
   );
 }

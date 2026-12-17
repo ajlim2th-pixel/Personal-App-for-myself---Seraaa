@@ -1,10 +1,9 @@
 "use client";
 
 import {
-  GoogleAuthProvider,
+  sendPasswordResetEmail,
   onAuthStateChanged,
   signInWithEmailAndPassword,
-  signInWithPopup,
   signOut,
   type User,
 } from "firebase/auth";
@@ -18,13 +17,15 @@ import {
 import {
   getClientAuth,
   getOwnerFirestore,
-  getOwnerUid,
+  configuredOwner,
 } from "@/lib/firebase";
 
+import { doc, onSnapshot } from "firebase/firestore";
+import MembersPanel from "./MembersPanel";
 type Session =
   | { status: "loading" }
   | { status: "signed-out" }
-  | { status: "owner"; user: User }
+  | { status: "ready"; user: User }
   | { status: "error"; message: string };
 
 function explainAuthError(error: unknown): string {
@@ -40,11 +41,6 @@ function explainAuthError(error: unknown): string {
     case "auth/wrong-password":
     case "auth/user-not-found":
       return "Check your email address and password.";
-    case "auth/popup-closed-by-user":
-    case "auth/cancelled-popup-request":
-      return "Google sign-in was closed. You can try again.";
-    case "auth/popup-blocked":
-      return "Allow the Google sign-in popup or use email and password.";
     case "auth/unauthorized-domain":
       return "Add this hostname to Authorized domains in Firebase Authentication.";
     case "auth/operation-not-allowed":
@@ -73,65 +69,101 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [accounts, manage] = useState(false);
   const inFlight = useRef(false);
 
   useEffect(() => {
-    let unsubscribe: (() => void) | undefined;
-    let active = true;
-
+    let stopMember: (() => void) | undefined;
+    let stopAuth: (() => void) | undefined;
+    let version = 0,
+      previous = "";
     try {
-      const owner = getOwnerUid();
-      const auth = getClientAuth();
-
-      unsubscribe = onAuthStateChanged(auth, (user) => {
-        if (!active) return;
-
-        if (!user) {
-          setSession({ status: "signed-out" });
-          return;
-        }
-
-        if (user.uid !== owner) {
-          setSession({ status: "signed-out" });
+      const owner = configuredOwner(),
+        auth = getClientAuth();
+      stopAuth = onAuthStateChanged(
+        auth,
+        (user) => {
+          const current = ++version;
+          stopMember?.();
+          manage(false);
           setPassword("");
-          setMessage("This account does not have access to this command center.");
-          void signOut(auth).catch(() => {
-            if (active) {
-              setMessage("Access denied. Reload this page to retry sign-out.");
+          if (previous && user && previous !== user.uid) {
+            location.reload();
+            return;
+          }
+          if (!user) {
+            setSession({ status: "signed-out" });
+            return;
+          }
+          previous = user.uid;
+          setSession({ status: "loading" });
+          const reject = () => {
+            if (version !== current) return;
+            stopMember?.();
+            setSession({ status: "signed-out" });
+            setMessage(
+              "Access unavailable. Check your connection or ask the owner to confirm your membership.",
+            );
+            void signOut(auth).catch(() =>
+              setMessage("Sign out failed. Reload and try again."),
+            );
+          };
+          const ready = () => {
+            if (current === version) {
+              setMessage("");
+              setSession({ status: "ready", user });
             }
-          });
-          return;
-        }
-
-        try {
-          getOwnerFirestore();
-          setMessage("");
-          setPassword("");
-          setSession({ status: "owner", user });
-        } catch {
-          setSession({
-            status: "error",
-            message: "The database could not start. Check your Firebase configuration.",
-          });
-        }
-      }, (error) => {
-        if (active) {
-          setSession({ status: "error", message: explainAuthError(error) });
-        }
-      });
-    } catch (error) {
+          };
+          try {
+            const db = getOwnerFirestore();
+            if (user.uid === owner) {
+              ready();
+              return;
+            }
+            void user
+              .getIdTokenResult()
+              .then((token) => {
+                if (current !== version) return;
+                if (token.signInProvider !== "password") {
+                  reject();
+                  return;
+                }
+                stopMember = onSnapshot(
+                  doc(db, "workspaceMembers", user.uid),
+                  { includeMetadataChanges: true },
+                  (snap) => {
+                    if (snap.metadata.fromCache) return;
+                    const m = snap.data();
+                    if (
+                      m?.active === true &&
+                      m.email === token.claims.email &&
+                      Number(token.claims.auth_time) >= m.validFrom
+                    )
+                      ready();
+                    else reject();
+                  },
+                  reject,
+                );
+              })
+              .catch(reject);
+          } catch {
+            reject();
+          }
+        },
+        (e) => setSession({ status: "error", message: explainAuthError(e) }),
+      );
+    } catch (e) {
       setSession({
         status: "error",
-        message: error instanceof Error ? error.message : "Firebase setup is incomplete.",
+        message: e instanceof Error ? e.message : "Firebase unavailable.",
       });
     }
-
     return () => {
-      active = false;
-      unsubscribe?.();
+      version++;
+      stopMember?.();
+      stopAuth?.();
     };
   }, []);
-
   async function runAuth(action: () => Promise<unknown>) {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -155,43 +187,59 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
     );
   }
 
-  function submitGoogle() {
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
-    void runAuth(() => signInWithPopup(getClientAuth(), provider));
-  }
-
-  if (session.status === "owner") {
+  if (session.status === "ready") {
     return (
       <>
+        {accounts && session.user.uid === configuredOwner() && (
+          <MembersPanel close={() => manage(false)} />
+        )}
         <div className="relative z-10 mx-auto flex max-w-[1120px] items-center justify-end gap-3 px-4 pt-3 text-xs text-emerald-100/80">
-          <span className="truncate">{session.user.email ?? "Owner account"}</span>
+          <span className="truncate">
+            {session.user.displayName || session.user.email}
+          </span>
+          {session.user.uid === configuredOwner() && (
+            <button
+              className="min-h-11 shrink-0 rounded-xl border border-emerald-400/25 bg-[#091914] px-3 text-emerald-200"
+              onClick={() => manage(true)}
+            >
+              Accounts
+            </button>
+          )}
           <button
             type="button"
             disabled={busy}
             onClick={() => void runAuth(() => signOut(getClientAuth()))}
-            className="shrink-0 rounded-lg border border-emerald-400/25 bg-[#091914] px-3 py-2 hover:border-emerald-300/60 disabled:opacity-50"
+            className="min-h-11 shrink-0 rounded-lg border border-emerald-400/25 bg-[#091914] px-3 py-2 hover:border-emerald-300/60 disabled:opacity-50"
           >
             Sign out
           </button>
         </div>
         {message && (
-          <p role="alert" className="relative z-10 px-4 text-center text-sm text-amber-200">
+          <p
+            role="alert"
+            className="relative z-10 px-4 text-center text-sm text-amber-200"
+          >
             {message}
           </p>
         )}
-        {children}
+        <div key={session.user.uid}>{children}</div>
       </>
     );
   }
 
   return (
     <main className="relative z-10 grid min-h-svh place-items-center px-5 py-12">
-      <section aria-labelledby="login-heading" className="glass-card w-full max-w-md">
+      <section
+        aria-labelledby="login-heading"
+        className="glass-card w-full max-w-md"
+      >
         <div>
           <p className="metric-label">Command Center</p>
-          <h1 id="login-heading" className="mt-3 text-4xl font-semibold tracking-tight">
-            {session.status === "signed-out" ? "Owner sign-in" : "Your workspace"}
+          <h1
+            id="login-heading"
+            className="mt-3 text-4xl font-semibold tracking-tight"
+          >
+            {session.status === "signed-out" ? "Sign in" : "Your workspace"}
           </h1>
         </div>
 
@@ -202,21 +250,17 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
         )}
 
         {session.status === "error" && (
-          <p role="alert" className="text-sm text-amber-200">{session.message}</p>
+          <p role="alert" className="text-sm text-amber-200">
+            {session.message}
+          </p>
         )}
 
         {session.status === "signed-out" && (
           <>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={submitGoogle}
-              className="rounded-xl border border-emerald-300/30 bg-emerald-300/10 px-4 py-3 font-semibold hover:bg-emerald-300/20 disabled:opacity-50"
+            <form
+              onSubmit={submitEmail}
+              className="grid gap-4 border-t border-emerald-300/15 pt-5"
             >
-              Continue with Google
-            </button>
-
-            <form onSubmit={submitEmail} className="grid gap-4 border-t border-emerald-300/15 pt-5">
               <label className="grid gap-2 text-sm">
                 Email address
                 <input
@@ -250,9 +294,32 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
               >
                 {busy ? "Please wait…" : "Sign in with email"}
               </button>
+              <button
+                type="button"
+                disabled={busy}
+                className="min-h-11 text-sm text-emerald-200"
+                onClick={() => {
+                  if (!email.trim()) {
+                    setMessage("Enter your email above first.");
+                    return;
+                  }
+                  void runAuth(async () => {
+                    await sendPasswordResetEmail(getClientAuth(), email.trim());
+                    setMessage(
+                      "If your account exists, check your email to set a password.",
+                    );
+                  });
+                }}
+              >
+                Forgot or need to set a password?
+              </button>
             </form>
 
-            {message && <p role="alert" className="text-sm text-amber-200">{message}</p>}
+            {message && (
+              <p role="alert" className="text-sm text-amber-200">
+                {message}
+              </p>
+            )}
           </>
         )}
       </section>

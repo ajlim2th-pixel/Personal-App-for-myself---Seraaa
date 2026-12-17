@@ -13,9 +13,9 @@ import {
   updateDoc,
   type DocumentData,
 } from "firebase/firestore";
-import { getOwnerFirestore, getOwnerUid, ownerCollection } from "@/lib/firebase";
+import { getOwnerFirestore, getWorkspaceUid, ownerCollection } from "@/lib/firebase";
 import {
-  initialSchedule,
+
   schoolDate,
   schoolInstant,
   type ClassSlot,
@@ -65,7 +65,7 @@ export function errorText(error: unknown) {
 
 function records(source: Source) {
   if (source === "activities") {
-    return collection(getOwnerFirestore(), "users", getOwnerUid(), "activities");
+    return collection(getOwnerFirestore(), "users", getWorkspaceUid(), "activities");
   }
   return ownerCollection(source);
 }
@@ -272,7 +272,7 @@ function useWeek() {
       try {
         await runTransaction(getOwnerFirestore(), async (tx) => {
           if (!(await tx.get(ref)).exists()) {
-            tx.set(ref, { slots: Object.fromEntries(initialSchedule.map((s) => [s.id, s])) });
+            tx.set(ref, { slots: {} });
           }
         });
       } catch (cause) {

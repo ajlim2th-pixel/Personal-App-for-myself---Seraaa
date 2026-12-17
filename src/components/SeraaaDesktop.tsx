@@ -23,7 +23,7 @@ import { useSeraaaVoice } from "@/hooks/useSeraaaVoice";
 
 import {
   getClientAuth,
-  getOwnerUid,
+  getWorkspaceUid,
 } from "@/lib/firebase";
 
 import {
@@ -227,7 +227,7 @@ function Companion({
     view,
   );
 
-  const uid = getOwnerUid();
+  const uid = getWorkspaceUid();
 
   const preferenceKey =
     "emerald-seraaa-preferences-" + uid;

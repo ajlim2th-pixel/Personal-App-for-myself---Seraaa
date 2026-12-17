@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
-import { getOwnerUid, ownerCollection } from "@/lib/firebase";
+import { getWorkspaceUid, ownerCollection } from "@/lib/firebase";
 import { schoolDate } from "@/data/schedule";
 import type { StudySession } from "@/lib/study";
 
@@ -48,7 +48,7 @@ export function useFocusClock() {
   const [error, report] = useState("");
   const audio = useRef<AudioContext | null>(null);
   const source = useRef<AudioBufferSourceNode | null>(null);
-  const key = "study-v1:" + getOwnerUid();
+  const key = "study-v1:" + getWorkspaceUid();
   const { round, count, done } = state;
   function stopAudio() {
     source.current?.stop();

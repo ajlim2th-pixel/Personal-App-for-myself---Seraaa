@@ -10,7 +10,11 @@ import {
   writeBatch,
   type DocumentData,
 } from "firebase/firestore";
-import { getOwnerFirestore, getOwnerUid } from "@/lib/firebase";
+import {
+  isWorkspaceOwner,
+  getOwnerFirestore,
+  getWorkspaceUid,
+} from "@/lib/firebase";
 import {
   block,
   bytes,
@@ -26,7 +30,7 @@ import {
 
 function refs() {
   const db = getOwnerFirestore(),
-    user = doc(db, "users", getOwnerUid());
+    user = doc(db, "users", getWorkspaceUid());
   return {
     db,
     subjects: collection(user, "noteSubjects"),
@@ -51,7 +55,7 @@ async function initialize(empty: boolean) {
   await runTransaction(db, async (tx) => {
     if ((await tx.get(marker)).exists()) return;
     if (empty)
-      starters.forEach((name, i) => {
+      (isWorkspaceOwner() ? starters : ["General"]).forEach((name, i) => {
         const s = subject(name, i, "start-" + i);
         tx.set(doc(subjects, s.id), s);
       });
@@ -89,7 +93,8 @@ function decode(id: string, r: DocumentData, subjects: Subject[]): Note {
   });
 }
 export function useNotes() {
-  const prefix = "emerald.notes.1:" + getOwnerUid() + ":";
+  const account = getWorkspaceUid();
+  const prefix = "emerald.notes.1:" + account + ":";
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [raw, setRaw] = useState<Record<string, DocumentData>>({});
   const [online, setOnline] = useState(true);
@@ -132,6 +137,7 @@ export function useNotes() {
       return;
     }
     try {
+      if (account !== getWorkspaceUid()) return;
       const target = doc(refs().notes, id);
       sent.current.set(id, n);
       void setDoc(target, packed, { merge: true })
