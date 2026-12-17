@@ -5,7 +5,9 @@ import { createPortal } from "react-dom";
 import { useNotes, type Workspace } from "@/hooks/useNotes";
 import { bytes, markdown, pack, type Note } from "@/types/notes";
 import NotesSidebar, { Modal } from "./NotesSidebar";
-import NotionBlockEditor from "./NotionBlockEditor";
+import { lazy, Suspense } from "react";
+import "../app/paper.css";
+const PaperEditor = lazy(() => import("./PaperEditor"));
 
 const glass =
   "bg-[#091914]/80 backdrop-blur-md border border-emerald-500/25 rounded-2xl";
@@ -149,9 +151,9 @@ const shortcuts = [
   ["S", "Save now"],
   ["/", "Shortcuts"],
   ["Alt + N", "New page"],
-  ["Enter", "Check, expand or add below"],
-  ["B / I / E", "Bold, italic, inline code"],
-  ["Shift + S", "Strikethrough"],
+  ["F / H", "Find / replace"],
+  ["B / I / U", "Bold, italic, underline"],
+  ["P", "Print or save PDF"],
   ["Z / Shift + Z", "Undo / redo"],
 ];
 function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
@@ -159,6 +161,7 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
   const [narrow, setNarrow] = useState(false),
     [side, show] = useState(true);
   const [modal, setModal] = useState(id === "find" ? "search" : "");
+  const [drawer, setDrawer] = useState(false);
   const [chosen, choose] = useState("");
   const [toast, tell] = useState("");
   const note = w.notes.find((n) => n.id === id);
@@ -178,6 +181,7 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
   );
   function open(target: string) {
     w.flush();
+    setDrawer(false);
     setModal("");
     if (narrow) show(false);
     window.location.hash = target ? link(target) : "#notes";
@@ -243,6 +247,10 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
         !e.target.closest(".nb-nav")
       )
         return;
+      if (note && !modal && e.key === "Escape") {
+        setDrawer(false);
+        return;
+      }
       if (e.key === "Escape" && !modal && side && narrow) {
         show(false);
         return;
@@ -261,7 +269,8 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
         if (!dirty) tell("No pending edits");
       } else if (!modal && k === "\\") {
         e.preventDefault();
-        show(!side);
+        if (note) setDrawer(!drawer);
+        else show(!side);
       } else if (!modal && e.altKey && (e.code === "KeyN" || k === "n")) {
         e.preventDefault();
         create();
@@ -298,16 +307,16 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
         : "Saving…"
       : "Saved ✓";
   return (
-    <div ref={frame} className="nb-screen">
-      <div className={"nb-frame " + glass}>
-        {side && narrow && (
+    <div ref={frame} className="nb-screen" data-paper={!!note}>
+      <div className={note ? "paper-shell" : "nb-frame " + glass}>
+        {(note ? drawer : side && narrow) && (
           <button
             className="nb-scrim"
             aria-label="Close sidebar"
-            onClick={() => show(false)}
+            onClick={() => (note ? setDrawer(false) : show(false))}
           />
         )}
-        {side && (
+        {(note ? drawer : side) && (
           <NotesSidebar
             w={w}
             sid={sid}
@@ -316,209 +325,119 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
             choose={selectSubject}
             create={create}
             search={() => setModal("search")}
-            close={() => show(false)}
+            close={() => (note ? setDrawer(false) : show(false))}
           />
         )}
-        <main className="nb-page" inert={side && narrow}>
-          <header className="nb-head">
-            <div className="nb-between">
-              <button
-                aria-label="Toggle sidebar"
-                aria-expanded={side}
-                onClick={() => show(!side)}
-              >
-                ☰
-              </button>
-              <button className="nb-name" onClick={() => selectSubject(sid)}>
-                {landing ? "Notes" : subject?.name || "Notes"} /{" "}
-                {note ? label(note) : "Pages"}
-              </button>
-              {note && (
-                <button className="nb-save" onClick={() => w.flush(id)}>
-                  {status}
-                </button>
-              )}
-              <button
-                aria-label="Search notes"
-                onClick={() => setModal("search")}
-              >
-                ⌕
-              </button>
-              <button
-                aria-label="Keyboard shortcuts"
-                onClick={() => setModal("help")}
-              >
-                ⌘/
-              </button>
-            </div>
-            {note && (
-              <div className="nb-row">
+        {note ? (
+          <Suspense fallback={<p>Opening document…</p>}>
+            <PaperEditor
+              key={note.id}
+              note={note}
+              patch={patch}
+              status={status}
+              save={() => w.flush(id)}
+              exit={() => selectSubject("")}
+              browse={() => setDrawer(true)}
+              size={size}
+              w={w}
+              modal={setModal}
+              notify={tell}
+              create={() => create()}
+              subpage={() => create(sid, id)}
+              duplicate={() => create(sid, note.parentId, note)}
+              copy={() => void copy(note)}
+              download={() => download(note)}
+              open={open}
+              parent={parent}
+              kids={kids}
+            />
+          </Suspense>
+        ) : (
+          <main className="nb-page" inert={side && narrow}>
+            <header className="nb-head">
+              <div className="nb-between">
                 <button
-                  aria-pressed={note.isPinned}
-                  onClick={() => patch({ isPinned: !note.isPinned })}
+                  aria-label="Toggle sidebar"
+                  aria-expanded={side}
+                  onClick={() => show(!side)}
                 >
-                  {note.isPinned ? "★ Unpin" : "☆ Pin"}
+                  ☰
                 </button>
-                <button onClick={() => create()}>+ Page</button>
-                {!note.parentId && (
-                  <button onClick={() => create(sid, id)}>+ Subpage</button>
-                )}
-                <button onClick={() => void copy(note)}>
-                  Send to Magic Import
-                </button>
-                <button onClick={() => download(note)}>Export .md</button>
-                <button onClick={() => create(sid, note.parentId, note)}>
-                  Duplicate
+                <button className="nb-name" onClick={() => selectSubject(sid)}>
+                  {landing ? "Notes" : subject?.name || "Notes"} / Pages
                 </button>
                 <button
-                  className="nb-danger"
-                  onClick={() => setModal("delete")}
+                  aria-label="Search notes"
+                  onClick={() => setModal("search")}
                 >
-                  Delete
+                  ⌕
+                </button>
+                <button
+                  aria-label="Keyboard shortcuts"
+                  onClick={() => setModal("help")}
+                >
+                  ⌘/
                 </button>
               </div>
+            </header>
+            {w.error && (
+              <button
+                role="alert"
+                className="nb-danger"
+                onClick={() => w.warn("")}
+              >
+                {w.error} ×
+              </button>
             )}
-          </header>
-          {w.error && (
-            <button
-              role="alert"
-              className="nb-danger"
-              onClick={() => w.warn("")}
-            >
-              {w.error} ×
-            </button>
-          )}
-          {w.busy && <p role="status">Updating pages…</p>}
-          <div key={id} className="nb-scroll" inert={w.busy}>
-            <div className="max-w-3xl mx-auto">
-              {note ? (
-                <>
-                  <div className="nb-row">
-                    <button onClick={() => setModal("icon")}>
-                      {note.icon || "＋ Add icon"}
-                    </button>
-                    {parent && (
-                      <button onClick={() => open(parent.id)}>
-                        ↑ {label(parent)}
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    className="nb-title"
-                    aria-label="Page title"
-                    placeholder="Untitled"
-                    autoFocus={!note.title}
-                    value={note.title}
-                    onChange={(e) => patch({ title: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                        e.preventDefault();
-                        frame.current
-                          ?.querySelector<HTMLElement>("[data-field]")
-                          ?.focus();
-                      }
-                    }}
-                  />
-                  <div className="nb-meta">
-                    <label>
-                      Move to subject{" "}
-                      <select
-                        value={sid}
-                        onChange={(e) =>
-                          void w.organize(note, "move", e.target.value)
-                        }
-                      >
-                        {w.subjects.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <span>{note.wordCount} words</span>
-                    <span>Edited {time(note.updatedAt)}</span>
-                    {note.link && /^https?:\/\//i.test(note.link) && (
-                      <a href={note.link} target="_blank" rel="noreferrer">
-                        Reference
-                      </a>
-                    )}
-                    {note.file && (
-                      <a download={note.file.name} href={note.file.url}>
-                        Download {note.file.name}
-                      </a>
-                    )}
-                  </div>
-                  {size >= 850 * 1024 && (
-                    <p className="nb-danger">
-                      About {Math.ceil(size / 1024)} KB. Split this page soon to
-                      keep syncing.
+            {w.busy && <p role="status">Updating pages…</p>}
+            <div key={id} className="nb-scroll" inert={w.busy}>
+              <div className="max-w-3xl mx-auto">
+                <h1>{landing ? "Notes" : subject?.name || "Notes"}</h1>
+                {!w.ready && (
+                  <p>
+                    {w.online
+                      ? "Loading notes…"
+                      : "Connect once to initialize subjects."}
+                  </p>
+                )}
+                <div className="nb-row">
+                  <button disabled={!w.ready} onClick={() => create()}>
+                    + New Page
+                  </button>
+                  <button onClick={() => show(true)}>Manage subjects</button>
+                </div>
+                {!landing && (
+                  <button onClick={() => selectSubject("")}>All notes</button>
+                )}
+                <div className="nb-recent">
+                  <h2>{landing ? "Recently edited" : "Pages"}</h2>
+                  {w.ready && !visiblePages.length && (
+                    <p>
+                      Create a page, then type / to add a checklist, heading or
+                      table.
                     </p>
                   )}
-                  <NotionBlockEditor
-                    key={note.id}
-                    note={note}
-                    change={w.change}
-                    notify={tell}
-                  />
-                  {kids.map((n) => (
+                  {visiblePages.map((n) => (
                     <button
-                      className="nb-name"
+                      className="nb-between"
                       key={n.id}
                       onClick={() => open(n.id)}
                     >
-                      ↳ {label(n)}
+                      <span>{n.isPinned ? "★" : n.icon || "▤"}</span>
+                      <span className="nb-name">
+                        {label(n)}
+                        <small>
+                          {w.subjects.find((s) => s.id === n.subjectId)?.name}
+                        </small>
+                      </span>
+                      <small>{time(n.updatedAt)}</small>
                     </button>
                   ))}
-                </>
-              ) : (
-                <>
-                  <h1>{landing ? "Notes" : subject?.name || "Notes"}</h1>
-                  {!w.ready && (
-                    <p>
-                      {w.online
-                        ? "Loading notes…"
-                        : "Connect once to initialize subjects."}
-                    </p>
-                  )}
-                  <div className="nb-row">
-                    <button disabled={!w.ready} onClick={() => create()}>
-                      + New Page
-                    </button>
-                    <button onClick={() => show(true)}>Manage subjects</button>
-                  </div>
-                  {!landing && (
-                    <button onClick={() => selectSubject("")}>All notes</button>
-                  )}
-                  <div className="nb-recent">
-                    <h2>{landing ? "Recently edited" : "Pages"}</h2>
-                    {w.ready && !visiblePages.length && (
-                      <p>
-                        Create a page, then type / to add a checklist, heading
-                        or table.
-                      </p>
-                    )}
-                    {visiblePages.map((n) => (
-                      <button
-                        className="nb-between"
-                        key={n.id}
-                        onClick={() => open(n.id)}
-                      >
-                        <span>{n.isPinned ? "★" : n.icon || "▤"}</span>
-                        <span className="nb-name">
-                          {label(n)}
-                          <small>
-                            {w.subjects.find((s) => s.id === n.subjectId)?.name}
-                          </small>
-                        </span>
-                        <small>{time(n.updatedAt)}</small>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
+                </div>
+              </div>
             </div>
-          </div>
-        </main>
+          </main>
+        )}
         {toast && (
           <div className="nb-toast" role="status">
             {toast}
@@ -540,8 +459,8 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
             </p>
           ))}
           <p>
-            Type / for blocks. Use ↑ ↓ to choose, Enter to apply and Esc to
-            close.
+            Use Insert for images, tables and other blocks. Type # or - followed
+            by a space for a heading or list.
           </p>
           <p>
             Tab and Shift + Tab indent lists. Shift + Enter adds a line. Enter

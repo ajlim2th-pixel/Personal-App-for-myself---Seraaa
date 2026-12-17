@@ -82,6 +82,8 @@ function decode(id: string, r: DocumentData, subjects: Subject[]): Note {
     createdAt: r.createdAt ?? time,
     updatedAt: time,
     wordCount: 0,
+    ...(r.rich ? { rich: r.rich, words: r.words ?? r.wordCount ?? 0 } : {}),
+    ...(r.paper ? { paper: r.paper } : {}),
     file: r.file ?? null,
     link: r.link || "",
   });
@@ -317,6 +319,8 @@ export function useNotes() {
         title: (copy.title || "Untitled") + " (copy)",
         icon: copy.icon,
         blocks: copy.blocks.map((b) => ({ ...b, id: uid() })),
+        ...(copy.rich ? { rich: copy.rich, words: copy.wordCount } : {}),
+        ...(copy.paper ? { paper: copy.paper } : {}),
         file: copy.file ?? null,
         link: copy.link || "",
       });

@@ -56,7 +56,18 @@ export type Subject = {
   createdAt: number;
   updatedAt: number;
 };
+export type PaperSettings = {
+  size: "A4" | "Short bond" | "Long bond";
+  landscape: boolean;
+  margin: number;
+  header: string;
+  footer: string;
+  numbers: boolean;
+};
 export type Note = {
+  rich?: string;
+  paper?: PaperSettings;
+  words?: number;
   id: string;
   subjectId: string;
   parentId: string | null;
@@ -175,6 +186,8 @@ export function markdown(n: Note, heading = true) {
   return (heading ? "# " + title + "\n\n" : "") + lines.join("\n\n");
 }
 export function counted(n: Note): Note {
+  if (n.rich && typeof n.words === "number")
+    return { ...n, wordCount: n.words };
   const words = n.blocks
     .flatMap((b) => [b.text, b.body, ...(b.rows || []).flatMap((r) => r.cells)])
     .join(" ");
