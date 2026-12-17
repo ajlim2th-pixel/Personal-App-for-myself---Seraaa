@@ -73,7 +73,11 @@ export default function Library({ page, planner, settings }: Props) {
             className="capitalize"
             href={"#" + t}
             key={t}
-            aria-current={page === t || (page === "last-week" && t === "reports") ? "page" : undefined}
+            aria-current={
+              page === t || (page === "last-week" && t === "reports")
+                ? "page"
+                : undefined
+            }
           >
             {t}
           </a>
@@ -83,7 +87,11 @@ export default function Library({ page, planner, settings }: Props) {
         <p role="alert">{issue || settings.error}</p>
       )}
       {page === "reports" || page === "last-week" ? (
-        <WeeklyReport key={page} previous={page === "last-week"} planner={planner} />
+        <WeeklyReport
+          key={page}
+          previous={page === "last-week"}
+          planner={planner}
+        />
       ) : page === "settings" ? (
         <article className="glass-card">
           <h2>Personalize your dashboard</h2>
@@ -236,7 +244,13 @@ function Results({ kind, query }: { kind: Kind; query: string }) {
         <details key={id}>
           <summary>{r.title}</summary>
           <Content row={r} kind={kind} />
-          <a href={"#" + kind}>Open {kind}</a>
+          <a
+            href={
+              kind === "notes" ? "#notes/" + encodeURIComponent(id) : "#" + kind
+            }
+          >
+            Open {kind}
+          </a>
         </details>
       ))}
     </section>
