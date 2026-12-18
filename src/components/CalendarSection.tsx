@@ -186,7 +186,7 @@ export default function CalendarSection({ planner }: { planner: Planner }) {
               const outside = date.slice(0, 7) !== first.slice(0, 7);
 
               return (
-                <div key={date}
+                <div key={date} data-day={outside ? "outside" : "current"}
                   className={`group relative min-h-[98px] min-w-0 rounded-xl border transition-all ${
                     selectedDay
                       ? "border-dashed border-emerald-400 bg-[radial-gradient(ellipse_at_top_left,rgba(16,185,129,.32),#091914)] shadow-[0_0_20px_rgba(16,185,129,.25)]"

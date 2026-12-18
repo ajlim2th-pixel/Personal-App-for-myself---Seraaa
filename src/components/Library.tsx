@@ -1,5 +1,6 @@
 "use client";
-import { useState, lazy, Suspense, type FormEvent } from "react";
+import { KittyAccount } from "./KittyTheme";
+import { useContext, useState, lazy, Suspense, type FormEvent } from "react";
 import { doc, setDoc, deleteDoc, updateDoc } from "firebase/firestore";
 import { ownerCollection } from "@/lib/firebase";
 import { useRecords } from "@/hooks/useRecords";
@@ -14,6 +15,8 @@ export type Preferences = {
   aliases?: Record<string, string>;
   muted?: string[];
   hideCard?: boolean;
+  kittyDark?: boolean;
+  kittyCompanion?: boolean;
   theme: string;
   layout: string;
   first: string;
@@ -61,6 +64,7 @@ function url(value: string) {
 }
 export default function Library({ page, planner, settings }: Props) {
   const [issue, report] = useState("");
+  const kitty = useContext(KittyAccount);
   const prefs = settings.rows?.dashboard;
   function change(data: Partial<Preferences>) {
     report("");
@@ -100,10 +104,28 @@ export default function Library({ page, planner, settings }: Props) {
           <h2>Personalize your dashboard</h2>
           {settings.rows && (
             <div className="grid gap-4 sm:grid-cols-2">
+              {kitty && (
+                <label>
+                  Kitty companion
+                  <select
+                    value={prefs?.kittyCompanion ? "Show" : "Hide"}
+                    onChange={(e) =>
+                      change({ kittyCompanion: e.target.value === "Show" })
+                    }
+                  >
+                    <option>Hide</option>
+                    <option>Show</option>
+                  </select>
+                </label>
+              )}
               {(
                 [
                   ["theme", "Accent", ["Emerald", "Ocean", "Lavender"]],
-                  ["motion", "Space background", ["Auto", "Dim", "Off"]],
+                  [
+                    "motion",
+                    kitty ? "Floating hearts" : "Space background",
+                    ["Auto", "Dim", "Off"],
+                  ],
                   [
                     "layout",
                     "Overview card size",
@@ -115,21 +137,23 @@ export default function Library({ page, planner, settings }: Props) {
                     ["Expenses", "Schedule", "Calendar", "Outputs"],
                   ],
                 ] as const
-              ).map(([key, title, opts]) => (
-                <label key={key}>
-                  {title}
-                  <select
-                    value={prefs?.[key] ?? opts[0]}
-                    onChange={(e) => change({ [key]: e.target.value })}
-                  >
-                    {opts.map((o) => (
-                      <option key={o} value={o}>
-                        {o === "Expenses" ? "Wallet" : o}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
+              )
+                .filter(([key]) => !kitty || key !== "theme")
+                .map(([key, title, opts]) => (
+                  <label key={key}>
+                    {title}
+                    <select
+                      value={prefs?.[key] ?? opts[0]}
+                      onChange={(e) => change({ [key]: e.target.value })}
+                    >
+                      {opts.map((o) => (
+                        <option key={o} value={o}>
+                          {o === "Expenses" ? "Wallet" : o}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
               <label>
                 Overview balances
                 <select
@@ -520,7 +544,8 @@ function Content({
   kind: Kind;
   change?: (data: Partial<Entry>) => void;
 }) {
-  const done = r.tasks.filter((t) => t.done).length;
+  const tasks = r.tasks ?? [];
+  const done = tasks.filter((t) => t.done).length;
   return (
     <>
       {kind === "archive" && (
@@ -536,16 +561,16 @@ function Content({
           <p>
             {r.stack} · {Math.floor(r.minutes / 60)}h {r.minutes % 60}m logged
           </p>
-          {r.tasks.length > 0 && (
+          {tasks.length > 0 && (
             <>
-              <progress max={r.tasks.length} value={done} />
+              <progress max={tasks.length} value={done} />
               <p>
-                {done} / {r.tasks.length} tasks ·{" "}
-                {Math.round((100 * done) / r.tasks.length)}%
+                {done} / {tasks.length} tasks ·{" "}
+                {Math.round((100 * done) / tasks.length)}%
               </p>
             </>
           )}
-          {r.tasks.map((t, i) => (
+          {tasks.map((t, i) => (
             <button
               key={i}
               className="text-left"
@@ -553,7 +578,7 @@ function Content({
               aria-pressed={t.done}
               onClick={() =>
                 change?.({
-                  tasks: r.tasks.map((v, j) =>
+                  tasks: tasks.map((v, j) =>
                     i === j ? { ...v, done: !v.done } : v,
                   ),
                 })

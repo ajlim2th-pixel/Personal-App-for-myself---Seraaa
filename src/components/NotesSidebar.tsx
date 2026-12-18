@@ -1,5 +1,6 @@
 "use client";
 
+import { useKitty } from "./KittyTheme";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Workspace } from "@/hooks/useNotes";
 import { colors, type Note, type Subject } from "@/types/notes";
@@ -61,6 +62,7 @@ export default function NotesSidebar({
   search,
   close,
 }: Props) {
+  const kitty = useKitty();
   const [fold, setFold] = useState<Record<string, boolean>>({});
   const [rename, edit] = useState("");
   const [menu, show] = useState("");
@@ -160,7 +162,7 @@ export default function NotesSidebar({
           <h3>Favorites</h3>
           {pinned.map((n) => (
             <button key={n.id} className="nb-name" onClick={() => open(n.id)}>
-              ★ {n.title || "Untitled"}
+              {kitty ? "♥" : "★"} {n.title || "Untitled"}
             </button>
           ))}
         </>

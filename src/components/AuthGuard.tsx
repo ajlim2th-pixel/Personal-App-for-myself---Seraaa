@@ -1,4 +1,5 @@
 "use client";
+import { KittyAccount } from "./KittyTheme";
 
 import {
   sendPasswordResetEmail,
@@ -28,7 +29,7 @@ import MembersPanel from "./MembersPanel";
 type Session =
   | { status: "loading" }
   | { status: "signed-out" }
-  | { status: "ready"; user: User }
+  | { status: "ready"; user: User; kitty: boolean }
   | { status: "error"; message: string };
 
 function explainAuthError(error: unknown): string {
@@ -131,10 +132,10 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
               setMessage("Sign out failed. Reload and try again."),
             );
           };
-          const ready = () => {
+          const ready = (kitty = false) => {
             if (current === version) {
               setMessage("");
-              setSession({ status: "ready", user });
+              setSession({ status: "ready", user, kitty });
             }
           };
           try {
@@ -162,7 +163,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
                       m.email === token.claims.email &&
                       Number(token.claims.auth_time) >= m.validFrom
                     )
-                      ready();
+                      ready(m.kitty === true);
                     else reject();
                   },
                   reject,
@@ -220,7 +221,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
 
   if (session.status === "ready") {
     return (
-      <>
+      <KittyAccount.Provider value={session.kitty}>
         {accounts && session.user.uid === configuredOwner() && (
           <MembersPanel close={() => manage(false)} />
         )}
@@ -274,7 +275,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
           </p>
         )}
         <div key={session.user.uid}>{children}</div>
-      </>
+      </KittyAccount.Provider>
     );
   }
 

@@ -478,6 +478,7 @@ function Monthly({ today }: { today: string }) {
             ).map(([title, amount]) => (
               <div
                 key={title}
+                data-flow={title}
                 className="well last:col-span-2 sm:last:col-span-1"
               >
                 <p className="metric-label">{title}</p>
@@ -531,7 +532,7 @@ function Monthly({ today }: { today: string }) {
                         gridColumnStart:
                           i === 0 ? first.getUTCDay() + 1 : undefined,
                         background: amount
-                          ? "rgba(52,211,153," +
+                          ? "rgba(var(--heat-rgb, 52,211,153)," +
                             (0.18 + (0.62 * amount) / peak) +
                             ")"
                           : "#ffffff09",

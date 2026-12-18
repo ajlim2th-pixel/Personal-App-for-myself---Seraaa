@@ -326,7 +326,7 @@ export default function WalletGrid({
               key={wallet}
               aria-label={walletNames[wallet]}
               style={{ background: cardColors[wallet] }}
-              className="relative isolate flex min-h-56 flex-col items-start justify-between gap-5 overflow-hidden rounded-2xl border border-white/20 p-5 text-white shadow-lg"
+              className="wallet-tile relative isolate flex min-h-56 flex-col items-start justify-between gap-5 overflow-hidden rounded-2xl border border-white/20 p-5 text-white shadow-lg"
             >
               <span
                 aria-hidden="true"

@@ -16,6 +16,8 @@
     "node": ">=20.19.0"
   },
   "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource-variable/quicksand": "^5.3.1",
     "@google-cloud/firestore": "8.7.1",
     "@tiptap/core": "^3.35.2",
     "@tiptap/extension-code-block-lowlight": "^3.35.2",

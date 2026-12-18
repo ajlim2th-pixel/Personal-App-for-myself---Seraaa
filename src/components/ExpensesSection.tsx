@@ -364,7 +364,7 @@ export default function ExpensesSection({
         <>
           {/* Overall net worth */}
 
-          <div>
+          <div className="wallet-balance">
             <p className="metric-label">Overall net worth</p>
 
             <p className="mt-1 break-all text-4xl font-semibold tracking-tight text-emerald-100 tabular-nums">
@@ -420,7 +420,7 @@ export default function ExpensesSection({
 
             <ul className="divide-y divide-emerald-300/15">
               {finance.recent?.map((entry) => (
-                <li key={entry.id} className="py-3">
+                <li key={entry.id} data-kind={entry.kind} className="py-3">
                   <div className="flex flex-wrap justify-between gap-2 font-semibold">
                     <span>{entry.category}</span>
 

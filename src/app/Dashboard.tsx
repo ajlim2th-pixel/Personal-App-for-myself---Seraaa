@@ -34,6 +34,14 @@ import "./mobile.css";
 import "./notes.css";
 import { ClockContext } from "@/components/StudyClock";
 import "./student.css";
+import "./kitty.css";
+import {
+  KittyTheme,
+  KittySwitch,
+  KittyArt,
+  useKitty,
+  KittyLoader,
+} from "@/components/KittyTheme";
 
 const Library = lazy(() => import("@/components/Library"));
 const NotesSection = lazy(() => import("@/components/NotesSection"));
@@ -122,6 +130,7 @@ function CompactWeek({ planner }: { planner: Planner }) {
 }
 
 export default function Dashboard() {
+  const kitty = useKitty();
   const planner = usePlanner(),
     clock = useFocusClock();
   const settings = useRecords<Preferences>("preferences"),
@@ -202,13 +211,20 @@ export default function Dashboard() {
     (prefs?.hidden ?? sessionStorage.getItem("shared") === "yes");
   return (
     <>
-      {prefs?.motion !== "Off" && (
+      {kitty && (
+        <KittyTheme
+          prefs={prefs}
+          loading={!settings.rows && !settings.error}
+          companion={view !== "Notes"}
+        />
+      )}
+      {!kitty && prefs?.motion !== "Off" && (
         <SpaceBackground mode={prefs?.motion === "Dim" ? "dim" : "auto"} />
       )}
       <div
         className="shell pointer-events-none relative z-10"
         data-view={view}
-        data-theme={prefs?.theme}
+        data-theme={kitty ? undefined : prefs?.theme}
         data-layout={prefs?.layout}
         data-first={prefs?.first}
       >
@@ -221,6 +237,7 @@ export default function Dashboard() {
                 </h1>
                 <p className="metric-label">{schoolDateLabel(planner.now)}</p>
               </div>
+              {kitty && view === "Overview" && <KittyArt />}
               <div className="pointer-events-auto">
                 <ReminderBanner planner={planner} bell />
               </div>
@@ -286,7 +303,15 @@ export default function Dashboard() {
             {view === "Outputs" && <OutputsSection planner={planner} />}
             {route !== null && (view === "Overview" || view === "Notes") && (
               <Suspense
-                fallback={<p className="col-span-full">Loading notes…</p>}
+                fallback={
+                  kitty && view === "Notes" ? (
+                    settings.rows || settings.error ? (
+                      <KittyLoader />
+                    ) : null
+                  ) : (
+                    <p className="col-span-full">Loading notes…</p>
+                  )
+                }
               >
                 <ClockContext.Provider value={clock}>
                   <NotesSection page={view === "Notes" ? id : null} />
@@ -296,7 +321,10 @@ export default function Dashboard() {
           </div>
         </main>
       </div>
-      <FloatingNav active={view} />
+      <FloatingNav
+        active={view}
+        appearance={kitty && <KittySwitch dark={!!prefs?.kittyDark} />}
+      />
       {isWorkspaceOwner() && (
         <SeraaaDeskbot
           clock={clock}

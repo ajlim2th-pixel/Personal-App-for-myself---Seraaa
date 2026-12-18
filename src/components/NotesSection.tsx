@@ -1,5 +1,6 @@
 "use client";
 
+import { useKitty } from "./KittyTheme";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNotes, type Workspace } from "@/hooks/useNotes";
@@ -180,6 +181,7 @@ const shortcuts = [
 ];
 function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
   const frame = useRef<HTMLDivElement>(null);
+  const kitty = useKitty();
   const [narrow, setNarrow] = useState(false),
     [side, show] = useState(true);
   const [modal, setModal] = useState(id === "find" ? "search" : "");
@@ -544,7 +546,7 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
                       key={n.id}
                       onClick={() => open(n.id)}
                     >
-                      <span>{n.isPinned ? "★" : n.icon || "▤"}</span>
+                      <span>{n.isPinned ? (kitty ? "♥" : "★") : n.icon || "▤"}</span>
                       <span className="nb-name">
                         <strong>{label(n)}</strong>
                         <small>

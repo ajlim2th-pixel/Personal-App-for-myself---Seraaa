@@ -79,7 +79,13 @@ const dock: Tab[] = [
   "Notes",
   "More",
 ];
-export default function FloatingNav({ active }: { active: Tab }) {
+export default function FloatingNav({
+  active,
+  appearance,
+}: {
+  active: Tab;
+  appearance?: React.ReactNode;
+}) {
   return (
     <div className="nav-dock">
       <nav className="student-dock nb-nav" aria-label="Mobile workspace">
@@ -102,6 +108,7 @@ export default function FloatingNav({ active }: { active: Tab }) {
             </a>
           ),
         )}
+        {appearance}
       </nav>
       <nav className="nav-pill nb-nav" aria-label="Workspace views">
         {dock.map((v) => {
@@ -125,6 +132,7 @@ export default function FloatingNav({ active }: { active: Tab }) {
             </a>
           );
         })}
+        {appearance}
       </nav>
     </div>
   );

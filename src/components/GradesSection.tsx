@@ -1,5 +1,6 @@
 "use client";
 
+import { useKitty } from "./KittyTheme";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   collection,
@@ -94,6 +95,7 @@ const primary =
   "min-h-11 rounded-xl bg-[#89f7be] px-4 font-bold text-[#042418] hover:bg-emerald-200 disabled:opacity-50";
 
 export default function GradesSection({ planner }: { planner: Planner }) {
+  const kitty = useKitty();
   const [books, setBooks] = useState<Map<string, Book> | null>(null);
   const [error, setError] = useState("");
   const [sync, setSync] = useState("");
@@ -155,6 +157,7 @@ export default function GradesSection({ planner }: { planner: Planner }) {
   const current = courses.find((c) => c.id === selected);
   const active = courses.filter((c) => !c.archived);
   const scored = active.filter((c) => c.rows.length);
+  const graded = kitty ? scored.filter((c) => c.grade.coverage > 0) : [];
   const met = scored.filter((c) => c.grade.value >= c.goal).length;
 
   return (
@@ -176,6 +179,22 @@ export default function GradesSection({ planner }: { planner: Planner }) {
         <CourseDetail key={current.id} course={current} today={planner.today} />
       ) : (
         <>
+          {kitty && (
+            <div className="kitty-grade">
+              <p className="metric-label">Estimated course average</p>
+              <strong>
+                {graded.length
+                  ? fmt(
+                      graded.reduce((sum, c) => sum + c.grade.value, 0) /
+                        graded.length,
+                    ) + "%"
+                  : "—"}
+              </strong>
+              <p className="text-sm">
+                Equal weight across courses with applicable scores
+              </p>
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-2 sm:gap-4">
             {[
               ["Courses", active.length],
@@ -231,6 +250,7 @@ export default function GradesSection({ planner }: { planner: Planner }) {
                       <span className="flex items-baseline justify-between gap-2">
                         <b className="text-2xl tabular-nums">{fmt(value)}%</b>
                         <span
+                          data-target={hit}
                           className={
                             hit
                               ? "text-sm text-emerald-300"

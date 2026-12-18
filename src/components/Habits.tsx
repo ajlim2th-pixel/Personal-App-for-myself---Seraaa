@@ -45,7 +45,9 @@ export default function Habits({ today }: { today: string }) {
             className="habit-donut"
             style={{
               background:
-                "conic-gradient(#88f7be " + 100 * daily.rate + "%, #214237 0)",
+                "conic-gradient(var(--habit-fill, #88f7be) " +
+                100 * daily.rate +
+                "%, var(--habit-base, #214237) 0)",
             }}
           >
             <b>{Math.round(100 * daily.rate)}%</b>
@@ -111,7 +113,7 @@ export default function Habits({ today }: { today: string }) {
                       <span>
                         <b>{h.name}</b>
                         <br />
-                        <span className="muted">
+                        <span className="muted habit-streak">
                           {current} day streak · Best {best}
                         </span>
                       </span>
@@ -256,7 +258,9 @@ export default function Habits({ today }: { today: string }) {
               title={days[i] + " · " + s.done + "/" + s.total}
               style={{
                 background: s.total
-                  ? "rgba(103,250,175," + (0.12 + 0.88 * s.rate) + ")"
+                  ? "rgba(var(--habit-rgb, 103,250,175)," +
+                    (0.12 + 0.88 * s.rate) +
+                    ")"
                   : "#ffffff0b",
               }}
             />

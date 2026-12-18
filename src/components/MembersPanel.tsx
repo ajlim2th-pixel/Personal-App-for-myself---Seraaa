@@ -3,7 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { getClientAuth } from "@/lib/firebase";
 
-type Member = { uid: string; name: string; email: string; active: boolean };
+type Member = {
+  uid: string;
+  name: string;
+  email: string;
+  active: boolean;
+  kitty?: boolean;
+};
 const button =
   "min-h-11 rounded-xl px-3 text-sm border border-emerald-400/25 bg-emerald-400/5 hover:bg-emerald-400/15 disabled:opacity-50";
 const input =
@@ -44,7 +50,13 @@ export default function MembersPanel({ close }: { close: () => void }) {
         show("Password reset requested for " + m.email);
         return;
       } else if (action !== "list") {
-        await api({ action, uid: m?.uid, name, email });
+        await api({
+          action,
+          uid: m?.uid,
+          name,
+          email,
+          kitty: action === "theme" ? !m?.kitty : undefined,
+        });
         select(null);
         if (action === "create" && email) {
           ref.current?.querySelector("form")?.reset();
@@ -184,6 +196,19 @@ export default function MembersPanel({ close }: { close: () => void }) {
               {m.email}
             </p>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <button
+                type="button"
+                disabled={busy}
+                className={
+                  button +
+                  " col-span-2 aria-pressed:bg-pink-100 aria-pressed:text-pink-950"
+                }
+                aria-pressed={m.kitty}
+                aria-label={"Hello Kitty theme for " + m.name}
+                onClick={() => void run("theme", m)}
+              >
+                Hello Kitty {m.kitty ? "on" : "off"}
+              </button>
               <button
                 className={button}
                 onClick={() => {

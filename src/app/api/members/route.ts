@@ -81,6 +81,7 @@ export async function POST(req: Request) {
             name: d.get("name"),
             email: d.get("email"),
             active: d.get("active"),
+            kitty: d.get("kitty") === true,
           })),
       });
     }
@@ -117,7 +118,12 @@ export async function POST(req: Request) {
     const ref = members.doc(uid),
       record = await ref.get();
     if (!record.exists) return fail("Managed member not found.", 404);
-    if (action === "rename") {
+    if (action === "theme" && typeof data.kitty === "boolean") {
+      await ref.update(
+        { kitty: data.kitty },
+        { lastUpdateTime: record.updateTime! },
+      );
+    } else if (action === "rename") {
       await auth.updateUser(uid, { displayName: name });
       await ref.update({ name });
     } else if (action === "suspend" || action === "delete") {
