@@ -2,7 +2,7 @@
 import { KittyAccount } from "./KittyTheme";
 import { useContext, useState, lazy, Suspense, type FormEvent } from "react";
 import { doc, setDoc, deleteDoc, updateDoc } from "firebase/firestore";
-import { ownerCollection } from "@/lib/firebase";
+import { isWorkspaceOwner, ownerCollection } from "@/lib/firebase";
 import { useRecords } from "@/hooks/useRecords";
 import type { Planner } from "@/hooks/usePlanner";
 import { courseName } from "@/lib/courses";
@@ -15,6 +15,7 @@ export type Preferences = {
   aliases?: Record<string, string>;
   muted?: string[];
   hideCard?: boolean;
+  ownerKitty?: boolean;
   kittyDark?: boolean;
   kittyCompanion?: boolean;
   theme: string;
@@ -65,6 +66,7 @@ function url(value: string) {
 export default function Library({ page, planner, settings }: Props) {
   const [issue, report] = useState("");
   const kitty = useContext(KittyAccount);
+  const owner = isWorkspaceOwner();
   const prefs = settings.rows?.dashboard;
   function change(data: Partial<Preferences>) {
     report("");
@@ -104,6 +106,34 @@ export default function Library({ page, planner, settings }: Props) {
           <h2>Personalize your dashboard</h2>
           {settings.rows && (
             <div className="grid gap-4 sm:grid-cols-2">
+              {owner && (
+                <label>
+                  Appearance
+                  <select
+                    value={
+                      kitty
+                        ? prefs?.kittyDark
+                          ? "dark"
+                          : "light"
+                        : prefs?.theme || "Emerald"
+                    }
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      change(
+                        value === "light" || value === "dark"
+                          ? { ownerKitty: true, kittyDark: value === "dark" }
+                          : { ownerKitty: false, theme: value },
+                      );
+                    }}
+                  >
+                    <option>Emerald</option>
+                    <option>Ocean</option>
+                    <option>Lavender</option>
+                    <option value="light">Hello Kitty Light</option>
+                    <option value="dark">Hello Kitty Dark</option>
+                  </select>
+                </label>
+              )}
               {kitty && (
                 <label>
                   Kitty companion
@@ -138,7 +168,7 @@ export default function Library({ page, planner, settings }: Props) {
                   ],
                 ] as const
               )
-                .filter(([key]) => !kitty || key !== "theme")
+                .filter(([key]) => (!owner && !kitty) || key !== "theme")
                 .map(([key, title, opts]) => (
                   <label key={key}>
                     {title}

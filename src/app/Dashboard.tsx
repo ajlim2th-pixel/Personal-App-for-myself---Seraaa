@@ -36,6 +36,7 @@ import { ClockContext } from "@/components/StudyClock";
 import "./student.css";
 import "./kitty.css";
 import {
+  KittyAccount,
   KittyTheme,
   KittySwitch,
   KittyArt,
@@ -130,11 +131,12 @@ function CompactWeek({ planner }: { planner: Planner }) {
 }
 
 export default function Dashboard() {
-  const kitty = useKitty();
+  const memberKitty = useKitty();
   const planner = usePlanner(),
     clock = useFocusClock();
   const settings = useRecords<Preferences>("preferences"),
     prefs = settings.rows?.dashboard;
+  const kitty = isWorkspaceOwner() ? prefs?.ownerKitty === true : memberKitty;
   const [route, setRoute] = useState<string | null>(null);
   useEffect(() => {
     const sync = () => setRoute(location.hash.slice(1));
@@ -210,7 +212,7 @@ export default function Dashboard() {
     !settings.rows ||
     (prefs?.hidden ?? sessionStorage.getItem("shared") === "yes");
   return (
-    <>
+    <KittyAccount.Provider value={kitty}>
       {kitty && (
         <KittyTheme
           prefs={prefs}
@@ -333,6 +335,6 @@ export default function Dashboard() {
           view={view === "Notes" ? "More" : view}
         />
       )}
-    </>
+    </KittyAccount.Provider>
   );
 }
