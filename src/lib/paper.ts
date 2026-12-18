@@ -1,3 +1,4 @@
+import { forMarkdown } from "./paperNodes";
 import type { JSONContent, Editor } from "@tiptap/core";
 import type { Note, PaperSettings } from "@/types/notes";
 export const standard: PaperSettings = {
@@ -174,7 +175,7 @@ export function snapshot(editor: Editor): Partial<Note> {
     n.content?.forEach(strip);
   }
   strip(doc);
-  const text = editor.markdown?.serialize(doc) ?? editor.getText();
+  const text = editor.markdown?.serialize(forMarkdown(doc)) ?? editor.getText();
   return {
     rich,
     words: editor.getText().match(/\S+/g)?.length || 0,

@@ -6,6 +6,7 @@ import {
   collection,
   initializeFirestore,
   persistentLocalCache,
+  memoryLocalCache,
   persistentMultipleTabManager,
   type Firestore,
 } from "firebase/firestore";
@@ -74,9 +75,12 @@ export function getOwnerFirestore(): Firestore {
 
   if (!client.commandCenterFirestore) {
     client.commandCenterFirestore = initializeFirestore(app, {
-      localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager(),
-      }),
+      localCache:
+        sessionStorage.getItem("shared") === "yes"
+          ? memoryLocalCache()
+          : persistentLocalCache({
+              tabManager: persistentMultipleTabManager(),
+            }),
     });
   }
 
@@ -84,6 +88,10 @@ export function getOwnerFirestore(): Firestore {
 }
 
 export type OwnerCollection =
+  | "noteTemplates"
+  | "noteIndex"
+  | "reviewCards"
+  | "coursePlans"
   | "expenses"
   | "attendance"
   | "attendanceLimits"

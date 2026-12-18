@@ -35,13 +35,18 @@ export function courseList(
   slots: ClassSlot[],
   books: Record<
     string,
-    { name?: string; goal?: number; scores?: Record<string, Score> }
+    {
+      policy?: import("./grading").Policy;
+      name?: string;
+      goal?: number;
+      scores?: Record<string, Score>;
+    }
   >,
 ) {
   return [...new Map(slots.map((s) => [courseId(s.subject), s.subject]))].map(
     ([id, subject]) => {
       const book = books[id];
-      const result = standing(Object.values(book?.scores ?? {}));
+      const result = standing(Object.values(book?.scores ?? {}), book?.policy);
       return {
         subject,
         title: book?.name || courseName(subject),

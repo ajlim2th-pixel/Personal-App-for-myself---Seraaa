@@ -1,8 +1,11 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Submission } from "./Campus";
+import { useRecords } from "@/hooks/useRecords";
+import { courseName } from "@/lib/courses";
 import { SectionIcon, type View } from "@/components/FloatingNav";
-import { clockLabel, schoolDate, subjects } from "@/data/schedule";
+import { clockLabel, schoolDate } from "@/data/schedule";
 import {
   errorText,
   removeItem,
@@ -39,7 +42,9 @@ export function PlannerPanel({
   children: ReactNode;
 }) {
   return (
-    <article className={`glass-card pointer-events-auto ${compact ? width : "col-span-full"}`}>
+    <article
+      className={`glass-card pointer-events-auto ${compact ? width : "col-span-full"}`}
+    >
       <div className="card-head">
         <span className="card-icon">
           <SectionIcon view={view} size={21} />
@@ -75,6 +80,12 @@ export function ItemForm({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const courses = useRecords<{ slots?: Record<string, { subject: string }> }>(
+    "schedule",
+  );
+  const roster = Object.values(courses.rows?.weekly?.slots || {}).map(
+    (x) => x.subject,
+  );
   const isOutput = kind === "output";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -112,7 +123,10 @@ export function ItemForm({
   }
 
   return (
-    <form onSubmit={submit} className="rounded-xl border border-emerald-300/15 p-3">
+    <form
+      onSubmit={submit}
+      className="rounded-xl border border-emerald-300/15 p-3"
+    >
       <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold">
           {original ? "Edit" : "Add"} {kind}
@@ -137,8 +151,12 @@ export function ItemForm({
               name="subject"
               defaultValue={original?.subject ?? "Personal"}
             >
-              {subjects.map((subject) => (
-                <option key={subject}>{subject}</option>
+              {Array.from(
+                new Set([original?.subject || "Personal", ...roster]),
+              ).map((subject) => (
+                <option key={subject} value={subject}>
+                  {courseName(subject)}
+                </option>
               ))}
             </select>
           </label>
@@ -152,7 +170,9 @@ export function ItemForm({
             type="datetime-local"
             required
             step={60}
-            defaultValue={original?.when ?? `${date}T${isOutput ? "23:59" : "09:00"}`}
+            defaultValue={
+              original?.when ?? `${date}T${isOutput ? "23:59" : "09:00"}`
+            }
           />
         </label>
 
@@ -179,7 +199,11 @@ export function ItemForm({
         </div>
       </fieldset>
 
-      {error && <p role="alert" className="mt-2 text-sm text-amber-200">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-amber-200">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
@@ -227,16 +251,34 @@ export function ItemCard({ item }: { item: PlannerItem }) {
         </span>
       </div>
 
-      <time dateTime={`${item.when}:00+08:00`} className="text-sm text-emerald-100/75">
+      <time
+        dateTime={`${item.when}:00+08:00`}
+        className="text-sm text-emerald-100/75"
+      >
         {date} · {clockLabel(time)} Manila
       </time>
 
+      {item.kind === "output" && <Submission item={item} />}
+      {item.notes
+        .split("\n")
+        .filter((line) => /^#notes\/[\w-]+$/.test(line))
+        .map((line, i) => (
+          <a key={i} className="block text-emerald-300 underline" href={line}>
+            Open source note {i + 1}
+          </a>
+        ))}
       {item.notes && (
-        <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.notes}</p>
+        <p className="mt-2 whitespace-pre-wrap break-words text-sm">
+          {item.notes}
+        </p>
       )}
 
       {item.kind === "output" && (
-        <div role="group" aria-label={`Status of ${item.title}`} className="mt-3 flex flex-wrap gap-1">
+        <div
+          role="group"
+          aria-label={`Status of ${item.title}`}
+          className="mt-3 flex flex-wrap gap-1"
+        >
           {(["Done", "Ongoing", ""] as Status[]).map((status) => (
             <button
               key={status}
@@ -244,7 +286,9 @@ export function ItemCard({ item }: { item: PlannerItem }) {
               disabled={busy}
               aria-pressed={item.status === status}
               aria-label={status || "Clear status"}
-              onClick={() => void action(() => setOutputStatus(item.id, status))}
+              onClick={() =>
+                void action(() => setOutputStatus(item.id, status))
+              }
               className={`${button} aria-pressed:bg-emerald-200 aria-pressed:text-emerald-950`}
             >
               {status || "—"}
@@ -270,7 +314,11 @@ export function ItemCard({ item }: { item: PlannerItem }) {
         </button>
       </div>
 
-      {error && <p role="alert" className="mt-2 text-sm text-amber-200">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-amber-200">
+          {error}
+        </p>
+      )}
     </article>
   );
 }

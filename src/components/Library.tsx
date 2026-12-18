@@ -11,6 +11,9 @@ import type { Book } from "./GradesSection";
 import WeeklyReport from "./WeeklyReport";
 const Preview = lazy(() => import("./NotePreview"));
 export type Preferences = {
+  aliases?: Record<string, string>;
+  muted?: string[];
+  hideCard?: boolean;
   theme: string;
   layout: string;
   first: string;
@@ -222,9 +225,18 @@ function Search() {
   );
 }
 function matches(row: Entry, q: string) {
-  return Object.values(row)
-    .filter((x) => typeof x === "string")
-    .concat(row.tasks.map((t) => t.text))
+  const extra = row as Entry & {
+    blocks?: { text: string; body?: string }[];
+    tags?: string[];
+  };
+  return [
+    row.title,
+    row.subject,
+    row.body,
+    ...(extra.blocks || []).flatMap((x) => [x.text, x.body]),
+    ...(extra.tags || []),
+    ...(row.tasks || []).map((t) => t.text),
+  ]
     .join(" ")
     .toLowerCase()
     .includes(q.trim().toLowerCase());

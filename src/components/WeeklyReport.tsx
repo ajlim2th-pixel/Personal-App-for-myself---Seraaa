@@ -10,6 +10,7 @@ import {
   type StudySession,
   type Habit,
 } from "@/lib/study";
+import { courseList } from "@/lib/study";
 import { highlights, monday, summarize } from "@/lib/weekly";
 import { courseName } from "@/lib/courses";
 import type { RecordRow } from "./AttendanceSection";
@@ -81,6 +82,7 @@ function Report({ planner, start }: { planner: Planner; start: string }) {
   const from = dayShift(start, -7);
   const end = dayShift(start, 6);
   const through = planner.today < end ? planner.today : end;
+  const notes = useRecords<{ title: string; updatedAt: number }>("noteIndex");
   const finance = useRecords<FinanceEntry>("expenses", from, through);
   const attendance = useRecords<RecordRow>("attendance", from, through);
   const sessions = useRecords<StudySession>("studySessions", from, through);
@@ -118,11 +120,32 @@ function Report({ planner, start }: { planner: Planner; start: string }) {
   const spend = w.money.spent - prior.money.spent;
   const first = w.due.find((o) => o.status !== "Done");
   const summary = highlights(w);
+  const weak = courseList(planner.week.slots || [], books.rows)
+    .filter((x) => x.rate !== null && x.rate < x.goal)
+    .sort((a, b) => a.rate! - b.rate!)[0];
+  const recent = Object.entries(notes.rows || {}).sort(
+    ([, a], [, b]) => b.updatedAt - a.updatedAt,
+  )[0];
   const partial = through !== end;
   const cached = sources.some((s) => s.sync !== "Synced");
   const money = w.money.income || w.money.spent;
   return (
     <>
+      <article className="glass-card student-card">
+        <h3>Next actions</h3>
+        {first && <a href="#outputs">Finish {first.title}</a>}
+        {weak && (
+          <a href="#study-plan">
+            Study {weak.title} · {weak.rate?.toFixed(1)}% weighted
+          </a>
+        )}
+        {recent && (
+          <a href={"#notes/" + recent[0]}>
+            Review {recent[1].title || "recent note"}
+          </a>
+        )}
+        <a href="#habits">Set a weekly goal</a>
+      </article>
       <article className="glass-card week-overview">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3>{partial ? "Week so far" : "Week in review"}</h3>

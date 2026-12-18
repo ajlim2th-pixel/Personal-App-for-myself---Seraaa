@@ -42,7 +42,13 @@ export function SectionIcon({ view, size = 18 }: { view: Tab; size?: number }) {
     </svg>
   );
 }
-const academics = ["Schedule", "Outputs", "Grades", "Attendance"] as const;
+const academics = [
+  "Calendar",
+  "Schedule",
+  "Outputs",
+  "Grades",
+  "Attendance",
+] as const;
 export function AcademicNav({ active }: { active: Tab }) {
   if (!academics.some((v) => v === active)) return null;
   return (
@@ -76,6 +82,27 @@ const dock: Tab[] = [
 export default function FloatingNav({ active }: { active: Tab }) {
   return (
     <div className="nav-dock">
+      <nav className="student-dock nb-nav" aria-label="Mobile workspace">
+        {(["Overview", "Notes", "Calendar", "Focus", "More"] as Tab[]).map(
+          (v, i) => (
+            <a
+              key={v}
+              href={"#" + v.toLowerCase()}
+              className="nav-link"
+              aria-current={
+                v === active ||
+                (i === 2 && academics.some((k) => k === active)) ||
+                (i === 4 && active === "Expenses")
+                  ? "page"
+                  : undefined
+              }
+            >
+              <SectionIcon view={v} />
+              <span>{["Today", "Notes", "Planner", "Study", "More"][i]}</span>
+            </a>
+          ),
+        )}
+      </nav>
       <nav className="nav-pill nb-nav" aria-label="Workspace views">
         {dock.map((v) => {
           const name =

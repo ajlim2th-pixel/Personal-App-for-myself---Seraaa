@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, useEffect, useState } from "react";
 import { isWorkspaceOwner, getClientAuth } from "@/lib/firebase";
+import { Today, Agenda } from "@/components/Campus";
 import CalendarSection from "@/components/CalendarSection";
 import ExpensesSection from "@/components/ExpensesSection";
 import FocusSection from "@/components/FocusSection";
@@ -31,6 +32,8 @@ import { useFocusClock } from "@/hooks/useFocusClock";
 import { useRecords } from "@/hooks/useRecords";
 import "./mobile.css";
 import "./notes.css";
+import { ClockContext } from "@/components/StudyClock";
+import "./student.css";
 
 const Library = lazy(() => import("@/components/Library"));
 const NotesSection = lazy(() => import("@/components/NotesSection"));
@@ -194,7 +197,9 @@ export default function Dashboard() {
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   }, [route, view]);
-  const hidden = !settings.rows || !!prefs?.hidden;
+  const hidden =
+    !settings.rows ||
+    (prefs?.hidden ?? sessionStorage.getItem("shared") === "yes");
   return (
     <>
       {prefs?.motion !== "Off" && (
@@ -228,10 +233,20 @@ export default function Dashboard() {
                   (getClientAuth().currentUser?.displayName || "friend")}
             </p>
           )}
+          {view === "Notes" && (
+            <div hidden>
+              <ReminderBanner planner={planner} bell />
+            </div>
+          )}
           <AcademicNav active={view} />
           <div className="bento-grid">
             {view === "More" && (
               <Suspense fallback={<p>Loading…</p>}>
+                <div className="student-card col-span-full">
+                  <a href="#wallet">Wallet</a>
+                  <a href="#reports">Weekly report</a>
+                  <a href="#settings">Settings</a>
+                </div>
                 <Library page={page} planner={planner} settings={settings} />
               </Suspense>
             )}
@@ -240,14 +255,27 @@ export default function Dashboard() {
             )}
             {view === "Attendance" && <AttendanceSection planner={planner} />}
             {view === "Overview" && (
-              <OverviewSummary hidden={hidden} planner={planner} />
+              <>
+                <Today planner={planner} />
+                <OverviewSummary
+                  wallets={settings.rows?.wallets}
+                  hidden={hidden}
+                  planner={planner}
+                />
+              </>
             )}
             {view === "Expenses" && (
               <ExpensesSection today={planner.today} tab={wallet} />
             )}
-            {view === "Calendar" && <CalendarSection planner={planner} />}
+            {view === "Calendar" && (
+              <>
+                <Agenda planner={planner} />
+                <CalendarSection planner={planner} />
+              </>
+            )}
             {view === "Schedule" && (
               <>
+                <Agenda planner={planner} />
                 <CompactWeek planner={planner} />
                 <div className="wide-week">
                   <WeeklyTimetable planner={planner} />
@@ -260,7 +288,9 @@ export default function Dashboard() {
               <Suspense
                 fallback={<p className="col-span-full">Loading notes…</p>}
               >
-                <NotesSection page={view === "Notes" ? id : null} />
+                <ClockContext.Provider value={clock}>
+                  <NotesSection page={view === "Notes" ? id : null} />
+                </ClockContext.Provider>
               </Suspense>
             )}
           </div>

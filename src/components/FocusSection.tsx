@@ -13,6 +13,7 @@ import {
   type StudyCourse,
 } from "@/lib/study";
 import type { Book } from "./GradesSection";
+import { Recall } from "./StudyTools";
 import Habits from "./Habits";
 import StudyPlan from "./StudyPlan";
 import "./focus.css";
@@ -30,6 +31,7 @@ const tabs = [
 export default function FocusSection({ planner, clock, tab }: Props) {
   return (
     <section className="focus-workspace phase-panel pointer-events-auto col-span-full">
+      <Recall />
       <nav className="section-switch mb-4" aria-label="Focus sections">
         {tabs.map(([title, hash]) => (
           <a

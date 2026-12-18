@@ -23,24 +23,56 @@ export const categories = [
 ];
 export const types = categories.flatMap((group) => group.kinds);
 
-export function standing(rows: Pick<Score, "kind" | "earned" | "possible">[]) {
+export type Policy = {
+  weights: number[];
+  drop: boolean;
+  average: boolean;
+  official: string;
+  period: string;
+  from: string;
+  until: string;
+};
+export function standing(
+  input: (Pick<Score, "kind" | "earned" | "possible"> & { date?: string })[],
+  policy?: Policy,
+) {
+  let rows = input.filter(
+    (s) =>
+      !policy ||
+      !s.date ||
+      ((!policy.from || policy.from <= s.date) &&
+        (!policy.until || s.date <= policy.until)),
+  );
+  const quizzes = rows
+    .filter((s) => s.kind === "Quiz")
+    .sort((a, b) => a.earned / a.possible - b.earned / b.possible);
+  if (policy?.drop && quizzes.length > 1)
+    rows = rows.filter((s) => s !== quizzes[0]);
   let coverage = 0;
   let points = 0;
-  const breakdown = categories.map(({ label, weight, kinds }) => {
-    let earned = 0;
-    let possible = 0;
-    for (const row of rows) {
-      if (!kinds.includes(row.kind)) continue;
-      earned += Math.round(row.earned * 100);
-      possible += Math.round(row.possible * 100);
-    }
-    const rate = possible ? earned / possible : null;
-    if (rate !== null) {
-      coverage += weight;
-      points += weight * rate;
-    }
-    return { label, weight, rate };
-  });
+  const breakdown = categories.map(
+    ({ label, weight: original, kinds }, index) => {
+      const weight = policy?.weights[index] ?? original;
+      let earned = 0;
+      let possible = 0;
+      for (const row of rows) {
+        if (!kinds.includes(row.kind)) continue;
+        if (policy?.average) {
+          earned += row.earned / row.possible;
+          possible++;
+          continue;
+        }
+        earned += Math.round(row.earned * 100);
+        possible += Math.round(row.possible * 100);
+      }
+      const rate = possible ? earned / possible : null;
+      if (rate !== null) {
+        coverage += weight;
+        points += weight * rate;
+      }
+      return { label, weight, rate };
+    },
+  );
   return {
     breakdown,
     coverage,
@@ -64,9 +96,10 @@ export function simulate(
   kind: string,
   possible: number,
   earned: number,
+  policy?: Policy,
 ) {
   const project = (score: number) =>
-    standing([...rows, { kind, possible, earned: score }]).value;
+    standing([...rows, { kind, possible, earned: score }], policy).value;
   const ceiling = project(possible);
   // Search hundredths of a point, the precision accepted by score entry.
   let low = 0,

@@ -65,6 +65,12 @@ export type PaperSettings = {
   numbers: boolean;
 };
 export type Note = {
+  revision?: string;
+  operation?: string;
+  conflictOf?: string;
+  tags?: string[];
+  sources?: string[];
+  schemaVersion?: number;
   rich?: string;
   paper?: PaperSettings;
   words?: number;

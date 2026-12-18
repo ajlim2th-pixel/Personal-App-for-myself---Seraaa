@@ -1,4 +1,5 @@
 import {
+  PageBreak,
   ExternalHyperlink,
   AlignmentType,
   Document,
@@ -34,7 +35,9 @@ function run(n: Node) {
   const style = mark("textStyle")?.attrs;
   const bg = mark("highlight")?.attrs?.color;
   const text = new TextRun({
-    text: n.text || "",
+    text: n.text || n.attrs?.latex || "",
+    superScript: !!mark("superscript"),
+    subScript: !!mark("subscript"),
     break: n.type === "hardBreak" ? 1 : undefined,
     bold: !!mark("bold"),
     italics: !!mark("italic"),
@@ -57,6 +60,10 @@ function render(nodes: Node[], level = 0): Array<Paragraph | Table> {
   for (const n of nodes) {
     const children = n.content || [],
       a = n.attrs || {};
+    if (n.type === "paperBreak") {
+      out.push(new Paragraph({ children: [new PageBreak()] }));
+      continue;
+    }
     if (n.type === "table") {
       out.push(
         new Table({
@@ -111,7 +118,7 @@ function render(nodes: Node[], level = 0): Array<Paragraph | Table> {
     ) {
       const w = Math.min(
         480,
-        Number(a.width) || 440,
+        Number(a.width) || Number(a.naturalWidth) || 440,
         Math.floor(690 / (a.ratio || 1)),
       );
       out.push(
@@ -171,6 +178,7 @@ export async function exportWord(doc: Node, p: PaperSettings, title: string) {
       const img = new Image();
       img.src = n.attrs.src;
       await img.decode();
+      n.attrs.naturalWidth = img.naturalWidth;
       n.attrs.ratio = img.height / img.width;
     }
     await Promise.all((n.content || []).map(measure));

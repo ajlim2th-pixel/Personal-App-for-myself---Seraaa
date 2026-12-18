@@ -62,6 +62,14 @@ import {
   X,
   Check,
 } from "lucide-react";
+import { Code, Equation, PageBreak } from "@/lib/paperNodes";
+import "katex/dist/katex.min.css";
+import "highlight.js/styles/github.css";
+import Superscript from "@tiptap/extension-superscript";
+import Subscript from "@tiptap/extension-subscript";
+import { PaperExport } from "./PaperExport";
+import { downloadFile } from "./NotebookTools";
+import { StudyTools, InsertPicker, StudyPanel } from "./StudyTools";
 import { Modal } from "./NotesSidebar";
 import {
   standard,
@@ -262,6 +270,14 @@ export default function PaperEditor(p: Props) {
   const { note, w, patch, notify, modal } = p;
   const paper = note.paper ?? standard;
   const { width, height, margin } = dimensions(paper);
+  const [stacked, stack] = useState(false),
+    [wide, enlarge] = useState(false);
+  const [sensitive, matchCase] = useState(false),
+    [whole, matchWord] = useState(false);
+  const [output, exportAs] = useState(""),
+    [panel, setPanel] = useState(""),
+    [more, expand] = useState(false),
+    [insert, picker] = useState(false);
   const [menu, setMenu] = useState(""),
     [popup, dialog] = useState(""),
     [zoom, setZoom] = useState("Fit"),
@@ -283,28 +299,47 @@ export default function PaperEditor(p: Props) {
   const pane = useRef<HTMLDivElement>(null),
     upload = useRef<HTMLInputElement>(null),
     bar = useRef<HTMLDivElement>(null);
-  const [initial] = useState(() => readDoc(note));
+  const [initial] = useState(() => {
+    if ((note.schemaVersion || 1) > 2) throw Error("Unsupported version");
+    return readDoc(note);
+  });
   const [sizeText, setSize] = useState("");
   const latest = useRef(p);
   useLayoutEffect(() => {
     latest.current = p;
   });
+  // Table normalization and the trailing paragraph plugin can emit updates on mount.
+  // Opening or exporting a legacy document must never commit that conversion.
+  const interacted = useRef(false);
   const stored = useRef(note.rich);
   const editor = useEditor({
     immediatelyRender: false,
     shouldRerenderOnTransaction: true,
     extensions: [
+      Code,
+      Equation,
+      PageBreak,
       StarterKit.configure({
+        codeBlock: false,
         link: { openOnClick: false, autolink: true },
         heading: { levels: [1, 2, 3, 4, 5, 6] },
       }),
+      Superscript,
+      Subscript,
       TextStyleKit,
       ParagraphStyle,
       SearchMarks,
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       Highlight.configure({ multicolor: true }),
-      Picture.configure({ allowBase64: true }),
-      TableKit,
+      Picture.extend({
+        addAttributes() {
+          return {
+            ...this.parent?.(),
+            strokes: { default: null, rendered: false },
+          };
+        },
+      }).configure({ allowBase64: true }),
+      TableKit.configure({ table: { renderWrapper: true } }),
       TaskList,
       TaskItem.configure({ nested: true }),
       Details.configure({ persist: true }),
@@ -314,6 +349,10 @@ export default function PaperEditor(p: Props) {
       PaginationPlus.configure(layout(paper)),
     ],
     content: initial,
+    enableContentCheck: true,
+    onContentError: () => {
+      throw Error("Invalid document");
+    },
     editorProps: {
       attributes: {
         class: "pd-body",
@@ -322,7 +361,33 @@ export default function PaperEditor(p: Props) {
         "aria-multiline": "true",
         spellcheck: "true",
       },
+      handleClickOn(_, pos, node, nodePos): boolean {
+        if (
+          node.type.name === "equation" &&
+          latest.current.note &&
+          editor?.isEditable
+        ) {
+          editor.commands.setNodeSelection(nodePos);
+          setPanel("Equation or code");
+          return true;
+        }
+        return false;
+      },
       handleDOMEvents: {
+        click: (_, event) => {
+          const href = (event.target as Element)
+            ?.closest?.("a")
+            ?.getAttribute("href");
+          if (
+            href?.startsWith("#notes/") &&
+            (event.metaKey || event.ctrlKey || !editor?.isEditable)
+          ) {
+            event.preventDefault();
+            latest.current.open(href.slice(7));
+            return true;
+          }
+          return false;
+        },
         paste: (_, e) => {
           const image = Array.from(e.clipboardData?.files ?? []).find((f) =>
             f.type.startsWith("image/"),
@@ -335,6 +400,7 @@ export default function PaperEditor(p: Props) {
       },
     },
     onUpdate: ({ editor }) => {
+      if (!editor.isEditable || !interacted.current) return;
       const next = snapshot(editor);
       stored.current = next.rich;
       latest.current.patch(next);
@@ -366,8 +432,12 @@ export default function PaperEditor(p: Props) {
   }, [editor]);
   useEffect(() => {
     if (!editor || stored.current === note.rich) return;
+    interacted.current = false;
     stored.current = note.rich;
-    editor.commands.setContent(readDoc(note), { emitUpdate: false });
+    editor.commands.setContent(readDoc(note), {
+      emitUpdate: false,
+      errorOnInvalidContent: true,
+    });
   }, [editor, note]);
   useLayoutEffect(() => {
     if (!editor) return;
@@ -407,6 +477,12 @@ export default function PaperEditor(p: Props) {
     function keys(e: KeyboardEvent) {
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
+        if (
+          editor &&
+          e.target instanceof Element &&
+          e.target.closest(".pd-find")
+        )
+          editor.view.focus();
         setMenu("");
         dialog("");
         outlineOpen(false);
@@ -427,7 +503,7 @@ export default function PaperEditor(p: Props) {
       }
       if (key === "p") {
         e.preventDefault();
-        window.print();
+        exportAs("PDF");
       }
     }
     function outside(e: PointerEvent) {
@@ -459,7 +535,22 @@ export default function PaperEditor(p: Props) {
       ctx.fillStyle = "white";
       ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(img, 0, 0, c.width, c.height);
-      const src = c.toDataURL("image/jpeg", 0.78);
+      let src = c.toDataURL("image/jpeg", 0.78);
+      if (latest.current.size + src.length > 850 * 1024) {
+        if (
+          !confirm(
+            "This would take the page to " +
+              Math.ceil((latest.current.size + src.length) / 1024) +
+              " KB. Use a smaller copy?",
+          )
+        )
+          return;
+        const small = document.createElement("canvas");
+        small.width = Math.ceil(c.width * 0.65);
+        small.height = Math.ceil(c.height * 0.65);
+        small.getContext("2d")!.drawImage(c, 0, 0, small.width, small.height);
+        src = small.toDataURL("image/jpeg", 0.6);
+      }
       if (latest.current.size + src.length > 965 * 1024) {
         notify(
           "Image too large for this note. Crop it or use a smaller image.",
@@ -477,14 +568,53 @@ export default function PaperEditor(p: Props) {
     const q = popup === "Find" ? query : "";
     editor.view.dispatch(
       editor.state.tr
-        .setMeta(searchKey, { query: q, cursor })
+        .setMeta(searchKey, { query: q, cursor, sensitive, whole })
         .setMeta("addToHistory", false),
     );
-    if (q)
-      editor.view.dom
-        .querySelector(".pd-current")
-        ?.scrollIntoView({ block: "nearest" });
-  }, [editor, query, cursor, popup]);
+    editor.view.dom
+      .querySelectorAll(".show-result")
+      .forEach((el) => el.classList.remove("show-result"));
+    if (q) {
+      const match = editor.view.dom.querySelector(".pd-current");
+      let el = match?.parentElement;
+      while (el && el !== editor.view.dom) {
+        if (el.matches('[data-type="detailsContent"]'))
+          el.classList.add("show-result");
+        el = el.parentElement;
+      }
+      match?.scrollIntoView({ block: "nearest" });
+    }
+  }, [editor, query, cursor, popup, sensitive, whole]);
+  useEffect(() => {
+    const el = pane.current;
+    if (!editor || !el) return;
+    const key = "scroll:" + note.id;
+    const frame = requestAnimationFrame(() => {
+      el.scrollTop = Number(sessionStorage.getItem(key)) || 0;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      sessionStorage.setItem(key, String(el.scrollTop));
+    };
+  }, [editor, note.id]);
+  useEffect(() => {
+    if (!editor) return;
+    const mode = localStorage.getItem("paper-layout");
+    if (mode) reflow(mode !== "Paper");
+    if (mode === "Review" && !w.blank(note.id)) {
+      editor.setEditable(false, false);
+      read(true);
+    }
+  }, [editor]);
+  function layoutMode(mode: string) {
+    localStorage.setItem("paper-layout", mode);
+    editor?.setEditable(mode !== "Review", false);
+    read(mode === "Review");
+    reflow(mode !== "Paper");
+    setPanel("");
+    setMenu("");
+    dialog("");
+  }
   if (!editor) return <div className="pd-loading">Opening document…</div>;
   const ed = editor,
     chain = () => ed.chain().focus();
@@ -542,7 +672,11 @@ export default function PaperEditor(p: Props) {
         title={name}
         aria-label={name}
         aria-pressed={active || menu === name}
-        disabled={disabled}
+        disabled={
+          disabled ||
+          (view &&
+            ["Pin", "Unpin", "Move to subject", "Page setup"].includes(name))
+        }
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => {
           if (run) {
@@ -565,7 +699,12 @@ export default function PaperEditor(p: Props) {
   ];
   const activeAlign = Math.max(0, align.indexOf(style.textAlign));
   const headings: { text: string; pos: number; level: number }[] = [];
-  const hits = matches(ed.state.doc, popup === "Find" ? query : "");
+  const hits = matches(
+    ed.state.doc,
+    popup === "Find" ? query : "",
+    sensitive,
+    whole,
+  );
   if (outline)
     ed.state.doc.descendants((n, pos) => {
       if (n.type.name === "heading")
@@ -595,16 +734,8 @@ export default function PaperEditor(p: Props) {
   const setup = () => dialog("Page setup"),
     image = () => upload.current?.click(),
     link = () => dialog("Link");
-  const print = () => window.print();
-  const word = async () => {
-    try {
-      notify("Preparing Word document…");
-      const { exportWord } = await import("@/lib/exportWord");
-      await exportWord(ed.getJSON(), paper, note.title);
-    } catch {
-      notify("Word export failed. Try printing to PDF.");
-    }
-  };
+  const print = () => exportAs("PDF");
+  const word = () => exportAs("Word");
   const table: Action[] = ed.isActive("table")
     ? [
         ["Add row below", () => chain().addRowAfter().run()],
@@ -623,7 +754,14 @@ export default function PaperEditor(p: Props) {
       ["Save now", p.save, "Ctrl S"],
       ["Page setup", setup],
       ["Download Word (.docx)", word],
-      ["Export Markdown", p.download],
+      ["Export Markdown ZIP", () => exportAs("Markdown")],
+      [
+        "Download original",
+        () => downloadFile(JSON.stringify(note), note.title + ".json"),
+      ],
+      ["Save as template", () => modal("template")],
+      ["Version history", () => modal("history")],
+      ["Share a copy", () => exportAs("PDF")],
       ["Print / Save PDF", print, "Ctrl P"],
       ["Delete document", () => modal("delete")],
     ],
@@ -634,8 +772,19 @@ export default function PaperEditor(p: Props) {
       ["Find and replace", () => dialog("Find"), "Ctrl H"],
     ],
     View: [
+      ["Capture", () => layoutMode("Capture")],
+      ["Paper", () => layoutMode("Paper")],
+      ["Review", () => layoutMode("Review")],
       [flow ? "Print layout" : "Mobile reading layout", () => reflow(!flow)],
       [ruler ? "Hide ruler" : "Show ruler", () => setRuler(!ruler)],
+      [stacked ? "Grid tables" : "Stack table rows", () => stack(!stacked)],
+      [
+        wide ? "Exit wide view" : "Wide table view",
+        () => {
+          enlarge(!wide);
+          reflow(true);
+        },
+      ],
       ["Document outline", () => outlineOpen(!outline)],
       [
         "Fit to width",
@@ -647,6 +796,15 @@ export default function PaperEditor(p: Props) {
       ["Word count", () => dialog("Count")],
     ],
     Insert: [
+      ["Insert block…", () => picker(true)],
+      ["Sketch", () => setPanel("Sketch")],
+      ["Equation or code", () => setPanel("Equation or code")],
+      [
+        "Page break (print)",
+        () => chain().insertContent({ type: "paperBreak" }).run(),
+      ],
+      ["Paper tools", () => setPanel("Paper tools")],
+      ["Sources", () => setPanel("Sources")],
       ["Image", image],
       ["Link", link],
       ...table,
@@ -659,16 +817,18 @@ export default function PaperEditor(p: Props) {
     Format: [
       ...(ed.isActive("image")
         ? [
-            ...[25, 50, 75, 100].map((v): Action => [
-              "Image width " + v + "%",
-              () =>
-                chain()
-                  .updateAttributes("image", {
-                    width: Math.round(((width - 2 * margin) * v) / 100),
-                    height: null,
-                  })
-                  .run(),
-            ]),
+            ...[25, 50, 75, 100].map(
+              (v): Action => [
+                "Image width " + v + "%",
+                () =>
+                  chain()
+                    .updateAttributes("image", {
+                      width: Math.round(((width - 2 * margin) * v) / 100),
+                      height: null,
+                    })
+                    .run(),
+              ],
+            ),
             ["Remove image", () => chain().deleteSelection().run()] as Action,
           ]
         : []),
@@ -676,17 +836,25 @@ export default function PaperEditor(p: Props) {
       ["Italic", () => chain().toggleItalic().run(), "Ctrl I"],
       ["Underline", () => chain().toggleUnderline().run(), "Ctrl U"],
       ["Strikethrough", () => chain().toggleStrike().run()],
+      ["Superscript", () => chain().toggleSuperscript().run()],
+      ["Subscript", () => chain().toggleSubscript().run()],
       ["Quote", () => chain().toggleBlockquote().run()],
       ["Inline code", () => chain().toggleCode().run()],
       ["Clear formatting", () => chain().unsetAllMarks().clearNodes().run()],
     ],
     Tools: [
+      ["Study this note", () => setPanel("Study")],
+      ["Make assignment", () => setPanel("Assignment")],
+      ["Make flashcard", () => setPanel("Flashcard")],
+      ["Read PDF", () => setPanel("PDF")],
+      ["Links & tags", () => setPanel("Links & tags")],
+      ["Compare & split", () => setPanel("Compare & split")],
       ...(note.file || note.link
         ? [["Attachments and reference", () => dialog("Attachments")] as Action]
         : []),
       ["Word count", () => dialog("Count")],
       ["Search notes", () => modal("search"), "Ctrl K"],
-      ["Send to Magic Import", p.copy],
+      ["Copy Markdown (text only)", p.copy],
       ["Change note icon", () => modal("icon")],
       ["Keyboard shortcuts", () => modal("help")],
     ],
@@ -706,7 +874,29 @@ export default function PaperEditor(p: Props) {
   const fileName = note.title || "Untitled document";
 
   return (
-    <main className="pd-editor" data-flow={flow} data-read={view}>
+    <main
+      className="pd-editor"
+      onPointerDownCapture={() => {
+        interacted.current = true;
+      }}
+      onKeyDownCapture={() => {
+        interacted.current = true;
+      }}
+      onBeforeInputCapture={() => {
+        interacted.current = true;
+      }}
+      onPasteCapture={() => {
+        interacted.current = true;
+      }}
+      onDropCapture={() => {
+        interacted.current = true;
+      }}
+      data-flow={flow}
+      data-read={view}
+      data-more={more}
+      data-stacked={stacked}
+      data-wide={wide}
+    >
       <style media="print">{printStyle(paper)}</style>
       <div ref={bar} className="pd-chrome">
         <div className="pd-head">
@@ -723,14 +913,21 @@ export default function PaperEditor(p: Props) {
             <div className="pd-first">
               <input
                 className="pd-name"
+                readOnly={view}
+                autoFocus={
+                  w.blank(note.id) && !matchMedia("(pointer:coarse)").matches
+                }
                 aria-label="Page title"
                 placeholder="Untitled document"
                 value={note.title}
                 size={Math.max(17, Math.min(58, note.title.length + 3))}
                 onChange={(e) => patch({ title: e.target.value })}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing)
-                    ed.commands.focus("start");
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    ed.commands.setTextSelection(1);
+                    ed.view.focus();
+                  }
                 }}
               />
               {tool(
@@ -746,7 +943,7 @@ export default function PaperEditor(p: Props) {
                 aria-label={p.status}
               >
                 {w.online ? <CloudCheck /> : <CloudOff />}
-                <span>{p.status}</span>
+                <span role="status">{p.status}</span>
               </button>
             </div>
             <div className="pd-menus">
@@ -763,8 +960,7 @@ export default function PaperEditor(p: Props) {
               aria-label={view ? "Switch to editing" : "Switch to viewing"}
               onClick={() => {
                 dialog("");
-                ed.setEditable(view, false);
-                read(!view);
+                layoutMode(view ? (flow ? "Capture" : "Paper") : "Review");
               }}
             >
               {view ? <Eye /> : <Pencil />}
@@ -967,7 +1163,19 @@ export default function PaperEditor(p: Props) {
                     setMenu("");
                     run();
                   }}
-                  disabled={view && ["Format", "Insert", "Edit"].includes(menu)}
+                  disabled={
+                    view &&
+                    (["Format", "Insert", "Edit"].includes(menu) ||
+                      [
+                        "Move to subject",
+                        "Delete document",
+                        "Page setup",
+                        "Change note icon",
+                        "Make assignment",
+                        "Links & tags",
+                        "Compare & split",
+                      ].includes(name))
+                  }
                 >
                   {name}
                   <small>{hint}</small>
@@ -1001,9 +1209,54 @@ export default function PaperEditor(p: Props) {
           </div>
         )}
       </div>
-      {(w.error || p.size >= 850 * 1024) && (
-        <button className="pd-alert" onClick={() => w.warn("")}>
-          {w.error ||
+      <StudyTools
+        note={note}
+        setPanel={setPanel}
+        view={view}
+        selected={selected}
+        size={p.size}
+        more={more}
+        expand={expand}
+        ed={ed}
+        picker={picker}
+      />
+      {!view && (
+        <InsertPicker ed={ed} manual={insert} close={() => picker(false)} />
+      )}
+      {panel && (
+        <StudyPanel
+          name={panel}
+          ed={ed}
+          note={note}
+          selected={selected}
+          w={w}
+          patch={patch}
+          open={p.open}
+          close={() => setPanel("")}
+        />
+      )}
+      {output && (
+        <PaperExport
+          format={output}
+          ed={ed}
+          paper={paper}
+          note={note}
+          course={
+            w.subjects.find((x) => x.id === note.subjectId)?.name || "General"
+          }
+          close={() => exportAs("")}
+        />
+      )}
+      {(w.failures[note.id] || w.error || p.size >= 850 * 1024) && (
+        <button
+          className="pd-alert"
+          onClick={() => {
+            if (w.failures[note.id]) p.save();
+            else w.warn("");
+          }}
+        >
+          {w.failures[note.id] ||
+            w.error ||
             "Large note · " +
               Math.ceil(p.size / 1024) +
               " KB. Split this document before it reaches the save limit."}
@@ -1022,7 +1275,7 @@ export default function PaperEditor(p: Props) {
               step(0);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") go(cursor);
+              if (e.key === "Enter") go(cursor + (e.shiftKey ? -1 : 1));
             }}
           />
           <small>
@@ -1030,6 +1283,24 @@ export default function PaperEditor(p: Props) {
               ? (cursor % hits.length) + 1 + " / " + hits.length
               : "0 results"}
           </small>
+          {tool(
+            "Match case",
+            "Aa",
+            () => {
+              matchCase(!sensitive);
+              step(0);
+            },
+            sensitive,
+          )}
+          {tool(
+            "Whole word",
+            "Ab",
+            () => {
+              matchWord(!whole);
+              step(0);
+            },
+            whole,
+          )}
           {tool("Previous match", "↑", () => go(cursor - 1))}
           {tool("Next match", "↓", () => go(cursor + 1))}
           {!view && (

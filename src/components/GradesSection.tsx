@@ -18,6 +18,7 @@ import { courseId, courseName } from "@/lib/courses";
 
 import {
   categories,
+  type Policy,
   types,
   standing,
   simulate,
@@ -25,12 +26,14 @@ import {
 } from "@/lib/grading";
 
 export type Book = {
+  policy?: Policy;
   subject: string;
   name?: string;
   goal?: number;
   scores?: Record<string, Score>;
 };
 type Course = {
+  policy?: Policy;
   id: string;
   name: string;
   subject: string;
@@ -58,7 +61,8 @@ function coursesFor(subjects: string[], books: Map<string, Book>): Course[] {
       subject,
       name,
       goal: book?.goal ?? 80,
-      grade: standing(rows),
+      policy: book?.policy,
+      grade: standing(rows, book?.policy),
       rows,
       archived: !roster.has(id),
     };
@@ -74,7 +78,12 @@ function fmt(n: number) {
 }
 
 function booksRef() {
-  return collection(getOwnerFirestore(), "users", getWorkspaceUid(), "gradebooks");
+  return collection(
+    getOwnerFirestore(),
+    "users",
+    getWorkspaceUid(),
+    "gradebooks",
+  );
 }
 
 const input =
@@ -185,9 +194,9 @@ export default function GradesSection({ planner }: { planner: Planner }) {
             ))}
           </div>
           <p className="text-sm text-emerald-100/70">
-            Estimated standing uses exams (30%), performance tasks (30%),
-            quizzes (30%) and participation (10%). Only categories with scores
-            count toward your target.
+            Default weights use exams (30%), performance tasks (30%), quizzes
+            (30%) and participation (10%). Only categories with scores count
+            toward your target.
           </p>
           {!courses.length && (
             <p>Add a class to your schedule to get started.</p>
@@ -376,7 +385,11 @@ function CourseDetail({ course: c, today }: { course: Course; today: string }) {
           </p>
         </div>
         <section className="space-y-3 rounded-xl bg-emerald-300/5 p-4">
-          <h3 className="text-sm font-semibold">Estimated standing</h3>
+          <GradePolicy key={c.id} c={c} />
+          <h3 className="text-sm font-semibold">
+            Estimated standing · {c.policy?.period || "All scores"}
+          </h3>
+          {c.policy?.official && <p>Official mark · {c.policy.official}</p>}
           <p className="text-3xl font-bold tabular-nums">
             {c.grade.coverage ? fmt(c.grade.value) + "%" : "—"}
           </p>
@@ -403,7 +416,7 @@ function CourseDetail({ course: c, today }: { course: Course; today: string }) {
           </p>
         </section>
         <Simulator course={c} />
-        {c.rows.length > 1 && <Trend rows={c.rows} />}
+        {c.rows.length > 1 && <Trend rows={c.rows} policy={c.policy} />}
         <details>
           <summary className="cursor-pointer text-sm text-emerald-300">
             Change full name or target
@@ -660,7 +673,7 @@ function Simulator({ course }: { course: Course }) {
     score !== "" &&
     [out, score].every((v) => /^\d+(?:\.\d{1,2})?$/.test(v));
   const result = valid
-    ? simulate(course.rows, course.goal, kind, total, earned)
+    ? simulate(course.rows, course.goal, kind, total, earned, course.policy)
     : null;
   return (
     <details className="phase-panel well">
@@ -741,7 +754,7 @@ function Simulator({ course }: { course: Course }) {
   );
 }
 
-function Trend({ rows }: { rows: Score[] }) {
+function Trend({ rows, policy }: { rows: Score[]; policy?: Policy }) {
   const dates = Array.from(new Set(rows.map((r) => r.date)))
     .slice(0, 6)
     .reverse();
@@ -753,7 +766,10 @@ function Trend({ rows }: { rows: Score[] }) {
         Cumulative weighted estimate on your last six scoring dates.
       </p>
       {dates.map((date) => {
-        const value = standing(rows.filter((r) => r.date <= date)).value;
+        const value = standing(
+          rows.filter((r) => r.date <= date),
+          policy,
+        ).value;
         return (
           <div
             key={date}
@@ -770,6 +786,117 @@ function Trend({ rows }: { rows: Score[] }) {
           </div>
         );
       })}
+    </details>
+  );
+}
+
+function GradePolicy({ c }: { c: Course }) {
+  const [draft, set] = useState<Policy>(
+    c.policy || {
+      weights: categories.map((x) => x.weight),
+      drop: false,
+      average: false,
+      official: "",
+      period: "",
+      from: "",
+      until: "",
+    },
+  );
+  const [message, msg] = useState("");
+  const valid =
+    draft.weights.every((x) => x >= 0 && x <= 100) &&
+    Math.abs(draft.weights.reduce((a, b) => a + b) - 100) < 0.00001 &&
+    (!draft.from || !draft.until || draft.from <= draft.until);
+  const preview = standing(c.rows, draft);
+  return (
+    <details className="student-card">
+      <summary>Course grading rules</summary>
+      <label>
+        Period
+        <input
+          value={draft.period}
+          placeholder="All scores"
+          onChange={(e) => set({ ...draft, period: e.target.value })}
+        />
+      </label>
+      {(["from", "until"] as const).map((k) => (
+        <label key={k}>
+          {k}
+          <input
+            type="date"
+            value={draft[k]}
+            onChange={(e) => set({ ...draft, [k]: e.target.value })}
+          />
+        </label>
+      ))}
+      {categories.map((x, i) => (
+        <label key={x.label}>
+          {x.label} %
+          <input
+            type="number"
+            min={0}
+            max={100}
+            value={draft.weights[i]}
+            onChange={(e) =>
+              set({
+                ...draft,
+                weights: draft.weights.map((v, j) =>
+                  i === j ? +e.target.value : v,
+                ),
+              })
+            }
+          />
+        </label>
+      ))}
+      <label>
+        <input
+          type="checkbox"
+          checked={draft.drop}
+          onChange={(e) => set({ ...draft, drop: e.target.checked })}
+        />
+        Drop lowest quiz when there are two or more
+      </label>
+      <br />
+      <label>
+        <input
+          type="checkbox"
+          checked={draft.average}
+          onChange={(e) => set({ ...draft, average: e.target.checked })}
+        />
+        Equal scores within each category
+      </label>
+      <label>
+        Official mark
+        <input
+          value={draft.official}
+          onChange={(e) => set({ ...draft, official: e.target.value })}
+        />
+      </label>
+      <p>
+        {valid
+          ? preview.coverage
+            ? "Preview · " + preview.value.toFixed(2) + "%"
+            : "No scores in range"
+          : "Check dates and total weights (100%)"}
+      </p>
+      <button
+        disabled={!valid}
+        onClick={async () => {
+          try {
+            await setDoc(
+              doc(booksRef(), c.id),
+              { policy: draft, subject: c.subject },
+              { merge: true },
+            );
+            msg("Rules saved");
+          } catch {
+            msg("Could not save rules");
+          }
+        }}
+      >
+        Apply rules
+      </button>
+      <p role="status">{message}</p>
     </details>
   );
 }

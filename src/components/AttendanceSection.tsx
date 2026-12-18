@@ -1,4 +1,5 @@
 "use client";
+import { lecture } from "./Campus";
 import { useState } from "react";
 import { doc, setDoc, deleteDoc } from "firebase/firestore";
 import { ownerCollection } from "@/lib/firebase";
@@ -7,7 +8,7 @@ import { useRecords } from "@/hooks/useRecords";
 import type { Planner } from "@/hooks/usePlanner";
 import { clockLabel, weekdays } from "@/data/schedule";
 
-const statuses = ["Present", "Late", "Absent", "Excused"] as const;
+const statuses = ["Present", "Late", "Absent", "Excused", "Cancelled"] as const;
 type Mark = (typeof statuses)[number];
 type Meeting = {
   date: string;
@@ -23,7 +24,11 @@ export default function AttendanceSection({ planner }: { planner: Planner }) {
   const date = selected || planner.today;
   const day = new Date(date + "T00:00:00Z").getUTCDay();
   const records = useRecords<RecordRow>("attendance");
-  const limits = useRecords<{ limit: number }>("attendanceLimits");
+  const limits = useRecords<{
+    limit: number;
+    late?: number;
+    excused?: boolean;
+  }>("attendanceLimits");
   const [issue, setIssue] = useState("");
   function save(task: Promise<void>) {
     setIssue("");
@@ -45,7 +50,11 @@ export default function AttendanceSection({ planner }: { planner: Planner }) {
       b.date.localeCompare(a.date) || a.start.localeCompare(b.start),
   );
   const meetings = new Map<string, Meeting>();
-  for (const slot of slots.filter((s) => s.day === day)) {
+  for (const slot of slots.filter(
+    (s) =>
+      s.day === day &&
+      !(s as { cancelled?: string[] }).cancelled?.includes(date),
+  )) {
     const { subject, start, end } = slot;
     meetings.set(date + "_" + encodeURIComponent(slot.id), {
       date,
@@ -72,7 +81,7 @@ export default function AttendanceSection({ planner }: { planner: Planner }) {
               {records.sync === "Synced" ? limits.sync : records.sync}
             </span>
           </div>
-          <div className="flex items-end gap-2">
+          <div className="student-card grid gap-2">
             <label className="flex-1">
               Class date · Manila
               <input
@@ -135,6 +144,14 @@ export default function AttendanceSection({ planner }: { planner: Planner }) {
                       </button>
                     ))}
                   </div>
+                  {mark === "Absent" && (
+                    <button
+                      className="mt-2 text-emerald-200"
+                      onClick={() => lecture(m.subject, m.date, true)}
+                    >
+                      Create catch-up checklist
+                    </button>
+                  )}
                   {mark && (
                     <button
                       className="text-xs text-emerald-200 underline"
@@ -178,15 +195,18 @@ export default function AttendanceSection({ planner }: { planner: Planner }) {
       <article className="glass-card">
         <h2 className="text-lg font-bold">Attendance by course</h2>
         <p className="muted">
-          Across all recorded dates. Late counts as attended. Excused and
-          unmarked classes are excluded. Grades stay separate.
+          Cancelled and unmarked meetings are excluded. Set late and excused
+          rules per course.
         </p>
         {Array.from(courses).map(([id, subject]) => {
           const list = history.filter(([, m]) => courseId(m.subject) === id);
-          const [present, late, absent, excused] = statuses.map(
+          const [present, late, missed, excused] = statuses.map(
             (status) => list.filter(([, m]) => m.mark === status).length,
           );
-          const count = present + late + absent;
+          const rule = limits.rows?.[id];
+          const penalty = rule?.late ? Math.floor(late / rule.late) : 0;
+          const absent = missed + penalty + (rule?.excused ? excused : 0);
+          const count = present + late - penalty + absent;
           const limit = limits.rows?.[id]?.limit;
           return (
             <div className="well" key={id}>
@@ -194,14 +214,15 @@ export default function AttendanceSection({ planner }: { planner: Planner }) {
                 <strong>{courseName(subject)}</strong>
                 <b className="text-emerald-200">
                   {count
-                    ? Number((((present + late) * 100) / count).toFixed(1)) +
-                      "%"
+                    ? Number(
+                        (((present + late - penalty) * 100) / count).toFixed(1),
+                      ) + "%"
                     : "—"}
                 </b>
               </div>
               <p className="muted mt-2">
-                {present} present · {late} late · {absent} absent · {excused}{" "}
-                excused
+                {present} present · {late} late · {missed} absent · {excused}{" "}
+                excused · {penalty} late penalties · {absent} counted absences
               </p>
               {limit !== undefined && (
                 <p
@@ -229,6 +250,7 @@ export default function AttendanceSection({ planner }: { planner: Planner }) {
                   className="flex items-end gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
+                    const form = new FormData(e.currentTarget);
                     const n = String(
                       new FormData(e.currentTarget).get("limit"),
                     );
@@ -236,11 +258,32 @@ export default function AttendanceSection({ planner }: { planner: Planner }) {
                     save(
                       n === ""
                         ? deleteDoc(ref)
-                        : setDoc(ref, { limit: Number(n) }),
+                        : setDoc(ref, {
+                            limit: Number(n),
+                            late: Number(form.get("late")),
+                            excused: form.has("excused"),
+                          }),
                     );
                     e.currentTarget.closest("details")!.open = false;
                   }}
                 >
+                  <label>
+                    Late marks per absence (0 ignores)
+                    <input
+                      name="late"
+                      type="number"
+                      defaultValue={rule?.late || 0}
+                      min={0}
+                    />
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      name="excused"
+                      defaultChecked={rule?.excused}
+                    />
+                    Count excused absences
+                  </label>
                   <label className="flex-1">
                     Allowed absences (blank to clear)
                     <input

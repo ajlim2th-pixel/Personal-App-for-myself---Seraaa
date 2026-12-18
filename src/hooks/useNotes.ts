@@ -1,12 +1,20 @@
 "use client";
 
+import { saveDraft, loadDrafts } from "@/lib/noteDrafts";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
+  query,
+  orderBy,
+  limit,
+  getCountFromServer,
   collection,
   doc,
   onSnapshot,
   runTransaction,
+  getDocs,
+  getDoc,
   setDoc,
+  deleteDoc,
   writeBatch,
   type DocumentData,
 } from "firebase/firestore";
@@ -34,6 +42,9 @@ function refs() {
   return {
     db,
     subjects: collection(user, "noteSubjects"),
+    trash: collection(user, "noteTrash"),
+    index: collection(user, "noteIndex"),
+    indexed: doc(user, "preferences", "noteIndexReady"),
     notes: collection(user, "notes"),
     marker: doc(user, "preferences", "notesInitialized"),
   };
@@ -62,6 +73,18 @@ async function initialize(empty: boolean) {
     tx.set(marker, { done: true });
   });
 }
+function summary(n: Note) {
+  return {
+    id: n.id,
+    title: n.title,
+    icon: n.icon,
+    subjectId: n.subjectId,
+    updatedAt: n.updatedAt,
+    isPinned: n.isPinned,
+    wordCount: n.wordCount,
+  };
+}
+import { revision, saveDecision } from "@/lib/noteSync";
 function decode(id: string, r: DocumentData, subjects: Subject[]): Note {
   const time = r.updatedAt ?? r.updated ?? 0;
   const blocks: Note["blocks"] = r.blocks?.length
@@ -77,6 +100,11 @@ function decode(id: string, r: DocumentData, subjects: Subject[]): Note {
   return counted({
     id,
     blocks,
+    revision: revision(r),
+    schemaVersion: r.schemaVersion ?? 1,
+    tags: r.tags ?? [],
+    sources: r.sources ?? [],
+    conflictOf: r.conflictOf || "",
     subjectId:
       r.subjectId ?? legacySubject(r.subject || "", subjects)?.id ?? "",
     title: r.title || "",
@@ -92,18 +120,29 @@ function decode(id: string, r: DocumentData, subjects: Subject[]): Note {
     link: r.link || "",
   });
 }
-export function useNotes() {
+export function useNotes(compact = false) {
   const account = getWorkspaceUid();
+  const storage = () =>
+    sessionStorage.getItem("shared") === "yes" ? sessionStorage : localStorage;
   const prefix = "emerald.notes.1:" + account + ":";
+  const shared = sessionStorage.getItem("shared") === "yes";
+  const [undo, offer] = useState<null | { notes: Note[]; subject?: Subject }>(
+    null,
+  );
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [raw, setRaw] = useState<Record<string, DocumentData>>({});
   const [online, setOnline] = useState(true);
+  const [total, count] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [seeded, setSeeded] = useState(false);
   const [error, warn] = useState("");
   const [busy, lock] = useState(false);
   const [version, render] = useReducer((v: number) => v + 1, 0);
   const pending = useRef(new Map<string, Note>());
+  const [failures, errors] = useState<Record<string, string>>({});
+  const [cached, cache] = useState(true);
+  const [lastSync, synced] = useState(0);
+  const blanks = useRef(new Map<string, Note>());
   const sent = useRef(new Map<string, Note>());
   const timers = useRef(new Map<string, number>());
   const labels = useRef(new Map<string, string>());
@@ -113,10 +152,15 @@ export function useNotes() {
     [raw, subjects],
   );
   const notes = useMemo(() => {
-    const m = new Map(rows.map((n) => [n.id, n]));
+    const m = new Map(
+      rows
+        .filter((n) => compact || !raw[n.id]?.indexOnly)
+        .map((n) => [n.id, n]),
+    );
+    blanks.current.forEach((n) => m.set(n.id, n));
     pending.current.forEach((n) => m.set(n.id, n));
     return Array.from(m.values()).sort((a, b) => b.updatedAt - a.updatedAt);
-  }, [rows, version]);
+  }, [rows, version, compact]);
 
   function flush(id?: string) {
     if (restoring.current) return;
@@ -128,37 +172,110 @@ export function useNotes() {
     clearTimeout(timers.current.get(id));
     timers.current.delete(id);
     const n = queue.get(id);
-    if (!n || sent.current.get(id) === n) return;
+    if (!n || sent.current.has(id) || !navigator.onLine) return;
+    const fail = (msg: string) => {
+      errors((old) => ({ ...old, [id]: msg }));
+      // Save errors belong to this note only.
+    };
+    errors((old) => ({ ...old, [id]: "" }));
     const packed = pack(n, labels.current.get(n.subjectId) || "General");
     if (bytes(packed) > 980 * 1024) {
-      warn(
+      fail(
         "Page too large to sync. Export or split it. Your draft is still open.",
       );
       return;
     }
     try {
       if (account !== getWorkspaceUid()) return;
-      const target = doc(refs().notes, id);
+      const r = refs(),
+        target = doc(r.notes, id),
+        op = n.operation || uid();
       sent.current.set(id, n);
-      void setDoc(target, packed, { merge: true })
-        .then(() => {
-          if (queue.get(id) !== n) return;
+      void runTransaction(r.db, async (tx) => {
+        const current = await tx.get(target),
+          before = current.data();
+        const decision = saveDecision(before, n.revision, op);
+        if (decision === "acknowledged") return null;
+        const mismatch = decision === "recover";
+        const next = {
+          ...packed,
+          revision: op,
+          operation: op,
+          schemaVersion: 2,
+        };
+        if (mismatch) {
+          const copy = {
+            ...next,
+            id: "conflict-" + op,
+            parentId: null,
+            conflictOf: id,
+            title: (n.title || "Untitled") + " (recovered)",
+          };
+          const rescue = doc(r.notes, copy.id);
+          if (!(await tx.get(rescue)).exists()) {
+            tx.set(rescue, copy);
+            tx.set(doc(r.index, copy.id), summary(copy));
+          }
+          return copy;
+        }
+        const checkpoint =
+          before && Date.now() - (before.checkpoint || 0) > 300000;
+        const slot = checkpoint
+          ? ((before.slot ?? -1) + 1) % 8
+          : (before?.slot ?? -1);
+        if (checkpoint)
+          tx.set(doc(target, "revisions", "auto-" + slot), before);
+        tx.set(target, {
+          ...next,
+          slot,
+          checkpoint: checkpoint ? Date.now() : before?.checkpoint || 0,
+        });
+        tx.set(doc(r.index, id), summary(next));
+        return null;
+      })
+        .then((copy) => {
+          synced(Date.now());
+          const newer = queue.get(id);
+          if (copy) {
+            warn(
+              "Another device changed or removed this page. Both versions are safe. Check Recovered in Notes.",
+            );
+          }
+          if (newer !== n) {
+            if (newer && !copy) {
+              const updated = { ...newer, revision: op };
+              queue.set(id, updated);
+              if (!shared) void saveDraft(prefix + id, updated).catch(() => {});
+              try {
+                storage().setItem(prefix + id, JSON.stringify(updated));
+              } catch {
+                fail("Storage full. Download this draft.");
+              }
+            }
+            return;
+          }
           queue.delete(id);
+          if (!shared) void saveDraft(prefix + id, n, true).catch(() => {});
+          // A listener may already have received a later edit from another client.
+          setRaw((old) => {
+            if (copy) return old[copy.id] ? old : { ...old, [copy.id]: copy };
+            if (old[id] && revision(old[id]) !== n.revision) return old;
+            return { ...old, [id]: { ...packed, revision: op } };
+          });
           try {
             const key = prefix + id;
-            if (localStorage.getItem(key) === JSON.stringify(n))
-              localStorage.removeItem(key);
+            if (storage().getItem(key) === JSON.stringify(n))
+              storage().removeItem(key);
           } catch {
-            warn("Saved online. Browser storage is unavailable.");
+            warn("Saved online. Browser storage unavailable.");
           }
           render();
         })
-        .catch(() => {
-          if (queue.get(id) === n)
-            warn("Save failed. Check your connection and use Save to retry.");
-        })
+        .catch(() => fail("Save failed. Tap Retry or download your draft."))
         .finally(() => {
-          if (sent.current.get(id) === n) sent.current.delete(id);
+          sent.current.delete(id);
+          if (queue.has(id) && queue.get(id) !== n && !timers.current.has(id))
+            flush(id);
         });
     } catch {
       sent.current.delete(id);
@@ -166,13 +283,18 @@ export function useNotes() {
     }
   }
   function change(note: Note, immediate = false) {
+    blanks.current.delete(note.id);
     const n = counted({
       ...note,
+      operation: uid(),
+      revision:
+        pending.current.get(note.id)?.revision ?? note.revision ?? "new",
       updatedAt: Math.max(Date.now(), note.updatedAt + 1),
     });
     pending.current.set(n.id, n);
+    if (!shared) void saveDraft(prefix + n.id, n).catch(() => {});
     try {
-      localStorage.setItem(prefix + n.id, JSON.stringify(n));
+      storage().setItem(prefix + n.id, JSON.stringify(n));
     } catch {
       warn(
         "Browser storage is full or blocked. Keep this page open until saved.",
@@ -193,11 +315,11 @@ export function useNotes() {
       started = false;
     restoring.current = true;
     try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
+      for (let i = 0; i < storage().length; i++) {
+        const key = storage().key(i);
         if (!key?.startsWith(prefix)) continue;
         try {
-          const n = JSON.parse(localStorage.getItem(key) || "null") as Note;
+          const n = JSON.parse(storage().getItem(key) || "null") as Note;
           if (n && prefix + n.id === key && Array.isArray(n.blocks))
             pending.current.set(n.id, n);
         } catch {
@@ -240,44 +362,91 @@ export function useNotes() {
       },
       fail,
     );
-    const offN = onSnapshot(
-      r.notes,
-      (snap) => {
-        if (!live) return;
-        const data = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
-        if (restoring.current) {
+    let offN: () => void = () => {};
+    function listen(indexOnly: boolean) {
+      if (!live) return;
+      offN = onSnapshot(
+        indexOnly
+          ? query(r.index, orderBy("updatedAt", "desc"), limit(3))
+          : r.notes,
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (!live) return;
+          cache(snap.metadata.fromCache);
+          if (!indexOnly) count(null);
+          else if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites)
+            void getCountFromServer(r.index)
+              .then((result) => {
+                if (live) count(result.data().count);
+              })
+              .catch(() => {});
+          if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites)
+            synced(Date.now());
           restoring.current = false;
-          for (const [id, n] of Array.from(pending.current)) {
-            const remote = data[id];
-            if (remote && remote.updatedAt > n.updatedAt) {
-              const recovered = {
-                ...n,
-                id: uid(),
-                title: (n.title || "Untitled") + " (recovered)",
-                parentId: null,
-              };
-              try {
-                localStorage.setItem(
-                  prefix + recovered.id,
-                  JSON.stringify(recovered),
-                );
-                localStorage.removeItem(prefix + id);
-                pending.current.delete(id);
-                pending.current.set(recovered.id, recovered);
-              } catch {
-                pending.current.delete(id);
-                warn(
-                  "Could not restore an older draft. Free browser storage and reload.",
-                );
-              }
-            }
+          setRaw(
+            Object.fromEntries(
+              snap.docs.map((d) => [
+                d.id,
+                indexOnly ? { ...d.data(), indexOnly: true } : d.data(),
+              ]),
+            ),
+          );
+          setLoaded(true);
+          if (
+            !indexOnly &&
+            !snap.metadata.fromCache &&
+            !snap.metadata.hasPendingWrites &&
+            !indexing
+          ) {
+            indexing = true;
+            void buildIndex().catch(() => {
+              indexing = false;
+            });
           }
+        },
+        fail,
+      );
+    }
+    let indexing = false;
+    async function buildIndex() {
+      if ((await getDoc(r.indexed)).exists()) return;
+      const docs = await getDocs(r.notes);
+      if (docs.metadata.fromCache) return;
+      for (const d of docs.docs) {
+        if (!live) return;
+        if (d.data().schemaVersion === 2) continue;
+        await runTransaction(r.db, async (tx) => {
+          const latest = await tx.get(d.ref);
+          if (latest.exists())
+            tx.set(
+              doc(r.index, d.id),
+              summary(decode(d.id, latest.data(), [])),
+            );
+        });
+      }
+      if (live) await setDoc(r.indexed, { done: true });
+    }
+    async function restore() {
+      if (!shared)
+        try {
+          const buffered = await loadDrafts(prefix);
+          if (!live) return;
+          for (const n of buffered) {
+            const current = pending.current.get(n.id);
+            if (!current || current.updatedAt < n.updatedAt)
+              pending.current.set(n.id, n);
+          }
+          if (buffered.length) render();
+        } catch {
+          /* Synchronous browser storage also holds each unsaved change. */
         }
-        setRaw(data);
-        setLoaded(true);
-      },
-      fail,
-    );
+      if (compact && navigator.onLine)
+        void getDoc(r.indexed)
+          .then((s) => listen(s.exists()))
+          .catch(() => listen(false));
+      else listen(false);
+    }
+    void restore();
     const save = () => {
       if (!restoring.current) flush();
     };
@@ -300,7 +469,7 @@ export function useNotes() {
       window.removeEventListener("offline", network);
       save();
     };
-  }, [prefix]);
+  }, [prefix, compact]);
   useEffect(() => {
     if (loaded && seeded) flush();
   }, [loaded, seeded]);
@@ -322,7 +491,7 @@ export function useNotes() {
     };
     if (copy)
       Object.assign(n, {
-        title: (copy.title || "Untitled") + " (copy)",
+        title: (copy.title || "Untitled") + (copy.id ? " (copy)" : ""),
         icon: copy.icon,
         blocks: copy.blocks.map((b) => ({ ...b, id: uid() })),
         ...(copy.rich ? { rich: copy.rich, words: copy.wordCount } : {}),
@@ -330,7 +499,15 @@ export function useNotes() {
         file: copy.file ?? null,
         link: copy.link || "",
       });
-    change(n, true);
+    n.revision = "new";
+    if (copy) {
+      n.tags = copy.tags || [];
+      n.sources = copy.sources || [];
+      change(n, true);
+    } else {
+      blanks.current.set(n.id, n);
+      render();
+    }
     return n.id;
   }
   function updateSubjects(list: Subject[]) {
@@ -371,12 +548,25 @@ export function useNotes() {
       return false;
     }
     const page = "blocks" in target;
-    const group = notes.filter((n) =>
-      page
-        ? n.id === target.id || n.parentId === target.id
-        : n.subjectId === target.id,
-    );
-    if (group.length > 450) {
+    if (page && blanks.current.has(target.id)) {
+      if (action === "move" && to)
+        blanks.current.set(target.id, {
+          ...target,
+          subjectId: to,
+          parentId: null,
+        });
+      else blanks.current.delete(target.id);
+      render();
+      return true;
+    }
+    const group = notes
+      .filter((n) => !blanks.current.has(n.id))
+      .filter((n) =>
+        page
+          ? n.id === target.id || n.parentId === target.id
+          : n.subjectId === target.id,
+      );
+    if (group.length > 160) {
       warn("Move pages in smaller groups first.");
       return false;
     }
@@ -398,10 +588,11 @@ export function useNotes() {
     for (const n of group) {
       const ref = doc(r.notes, n.id);
       if (action === "delete") {
-        if (!page || n.id === target.id) batch.delete(ref);
-        else batch.update(ref, { parentId: null, updatedAt: Date.now() });
+        continue;
       } else if (dest) {
+        batch.set(doc(r.index, n.id), { ...summary(n), subjectId: dest.id });
         batch.update(ref, {
+          revision: uid(),
           subjectId: dest.id,
           subject: dest.name,
           parentId: page && n.id === target.id ? null : n.parentId,
@@ -411,7 +602,36 @@ export function useNotes() {
     }
     lock(true);
     try {
-      await batch.commit();
+      // Recheck live revisions atomically for destructive operations.
+      if (action === "delete") {
+        await runTransaction(r.db, async (tx) => {
+          const live = await Promise.all(
+            group.map((n) => tx.get(doc(r.notes, n.id))),
+          );
+          if (
+            live.some(
+              (snap, i) =>
+                !snap.exists() || revision(snap.data()!) !== group[i].revision,
+            )
+          )
+            throw Error("Changed");
+          if (!page) tx.delete(doc(r.subjects, target.id));
+          group.forEach((n, i) => {
+            if (page && n.id !== target.id) {
+              tx.update(live[i].ref, { parentId: null, revision: uid() });
+              return;
+            }
+            tx.set(doc(r.trash, n.id), { ...n, deletedAt: Date.now() });
+            tx.delete(live[i].ref);
+            tx.delete(doc(r.index, n.id));
+          });
+        });
+        offer({
+          notes: group.filter((n) => !page || n.id === target.id),
+          ...(!page ? { subject: target } : {}),
+        });
+        warn("Moved to Trash.");
+      } else await batch.commit();
       return true;
     } catch {
       warn("Could not finish that change. Check your connection.");
@@ -435,6 +655,77 @@ export function useNotes() {
     addSubject,
     reorder,
     organize,
+    undo: undo
+      ? async () => {
+          const r = refs();
+          try {
+            await runTransaction(r.db, async (tx) => {
+              const current = await Promise.all(
+                undo.notes.map((n) => tx.get(doc(r.notes, n.id))),
+              );
+              const trash = await Promise.all(
+                undo.notes.map((n) => tx.get(doc(r.trash, n.id))),
+              );
+              if (
+                current.some((d) => d.exists()) ||
+                trash.some((d) => !d.exists())
+              )
+                throw Error();
+              if (undo.subject)
+                tx.set(doc(r.subjects, undo.subject.id), undo.subject);
+              undo.notes.forEach((n) => {
+                tx.set(
+                  doc(r.notes, n.id),
+                  pack(
+                    { ...n, revision: uid() },
+                    undo.subject?.name ||
+                      labels.current.get(n.subjectId) ||
+                      "General",
+                  ),
+                );
+                tx.set(doc(r.index, n.id), summary(n));
+                tx.delete(doc(r.trash, n.id));
+              });
+            });
+            offer(null);
+            warn("Deletion undone.");
+          } catch {
+            warn("Undo unavailable. Check Trash.");
+          }
+        }
+      : null,
+    total,
+    cached,
+    lastSync,
+    failures,
+    pending: pending.current.size,
+    blank: (id: string) => blanks.current.has(id),
+    discardBlank(id: string) {
+      if (blanks.current.delete(id)) render();
+    },
+    async history(id?: string) {
+      const r = refs();
+      const result = await getDocs(
+        id ? collection(doc(r.notes, id), "revisions") : r.trash,
+      );
+      return result.docs
+        .map((d) => ({
+          key: d.id,
+          n: decode(id || d.id, d.data(), subjects),
+          label: d.data().milestone || "",
+          time: d.data().deletedAt || d.data().updatedAt,
+        }))
+        .sort((a, b) => b.time - a.time);
+    },
+    async checkpoint(n: Note, label: string) {
+      await setDoc(doc(refs().notes, n.id, "revisions", uid()), {
+        ...n,
+        milestone: label,
+      });
+    },
+    async purge(id: string) {
+      await deleteDoc(doc(refs().trash, id));
+    },
     dirty: (id: string) => pending.current.has(id),
   };
 }

@@ -4,6 +4,9 @@ import {
   sendPasswordResetEmail,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  setPersistence,
+  browserSessionPersistence,
+  browserLocalPersistence,
   signOut,
   type User,
 } from "firebase/auth";
@@ -69,6 +72,25 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [waiting, wait] = useState("");
+  const [offline, disconnect] = useState(false);
+  useEffect(() => {
+    if (session.status !== "loading" || !waiting || !offline) return;
+    const retry = () => location.reload();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [session.status, waiting, offline]);
+  useEffect(() => {
+    const update = () => disconnect(!navigator.onLine);
+    update();
+    window.addEventListener("offline", update);
+    window.addEventListener("online", update);
+    return () => {
+      window.removeEventListener("offline", update);
+      window.removeEventListener("online", update);
+    };
+  }, []);
+  const [shared, share] = useState(false);
   const [accounts, manage] = useState(false);
   const inFlight = useRef(false);
 
@@ -96,6 +118,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
             return;
           }
           previous = user.uid;
+          wait(user.uid);
           setSession({ status: "loading" });
           const reject = () => {
             if (version !== current) return;
@@ -145,7 +168,9 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
                   reject,
                 );
               })
-              .catch(reject);
+              .catch(() => {
+                if (navigator.onLine) reject();
+              });
           } catch {
             reject();
           }
@@ -182,9 +207,15 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
 
   function submitEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void runAuth(() =>
-      signInWithEmailAndPassword(getClientAuth(), email.trim(), password),
-    );
+    void runAuth(async () => {
+      const auth = getClientAuth();
+      sessionStorage.setItem("shared", shared ? "yes" : "no");
+      await setPersistence(
+        auth,
+        shared ? browserSessionPersistence : browserLocalPersistence,
+      );
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+    });
   }
 
   if (session.status === "ready") {
@@ -208,7 +239,27 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => void runAuth(() => signOut(getClientAuth()))}
+            onClick={() => {
+              const uid = session.user.uid;
+              const dirty =
+                !!sessionStorage.getItem("scratch:" + uid) ||
+                [localStorage, sessionStorage].some((s) =>
+                  Object.keys(s).some((k) =>
+                    k.startsWith("emerald.notes.1:" + uid + ":"),
+                  ),
+                );
+              if (
+                dirty &&
+                !confirm(
+                  "There are unsynced notes. Return to Notes to sync or download them before leaving. Sign out anyway?",
+                )
+              )
+                return;
+              void runAuth(async () => {
+                await signOut(getClientAuth());
+                location.reload();
+              });
+            }}
             className="min-h-11 shrink-0 rounded-lg border border-emerald-400/25 bg-[#091914] px-3 py-2 hover:border-emerald-300/60 disabled:opacity-50"
           >
             Sign out
@@ -245,7 +296,29 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
 
         {session.status === "loading" && (
           <p role="status" className="text-sm text-emerald-100/75">
-            Checking your session…
+            {offline && waiting ? (
+              <>
+                <span>
+                  Connect to verify membership. Private pages stay locked. Type
+                  in this tab and import through Notes → New paper & import
+                  after verification.
+                </span>
+                <textarea
+                  className="w-full text-base"
+                  aria-label="Offline scratchpad"
+                  rows={7}
+                  defaultValue={
+                    sessionStorage.getItem("scratch:" + waiting) || ""
+                  }
+                  onChange={(e) =>
+                    sessionStorage.setItem("scratch:" + waiting, e.target.value)
+                  }
+                />
+                <button onClick={() => location.reload()}>Retry</button>
+              </>
+            ) : (
+              "Checking your session…"
+            )}
           </p>
         )}
 
@@ -261,6 +334,15 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
               onSubmit={submitEmail}
               className="grid gap-4 border-t border-emerald-300/15 pt-5"
             >
+              <label>
+                <input
+                  type="checkbox"
+                  checked={shared}
+                  onChange={(e) => share(e.target.checked)}
+                />{" "}
+                Shared device · session sign-in, in-memory Firestore. Sync
+                drafts before closing this tab.
+              </label>
               <label className="grid gap-2 text-sm">
                 Email address
                 <input

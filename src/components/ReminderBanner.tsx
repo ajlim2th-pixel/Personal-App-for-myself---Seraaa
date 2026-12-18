@@ -68,6 +68,9 @@ export default function ReminderBanner({
     ),
   ].sort((a, b) => itemTime(a) - itemTime(b));
   const preference = `command-center:${getWorkspaceUid()}:notifications`;
+  const [quiet, quietHours] = useState(
+    () => read(preference + ":quiet") === "true",
+  );
   const [open, setOpen] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [available, setAvailable] = useState(false);
@@ -144,6 +147,12 @@ export default function ReminderBanner({
 
   useEffect(() => {
     if (!enabled || !available || Notification.permission !== "granted") return;
+    const hour = new Date(planner.now + 28800000).getUTCHours();
+    if (
+      (quiet && (hour >= 22 || hour < 7)) ||
+      Number(read(preference + ":snooze")) > planner.now
+    )
+      return;
     let active = true;
     async function deliver() {
       for (const item of [...planner.agenda, ...bills]) {
@@ -195,17 +204,50 @@ export default function ReminderBanner({
     return () => {
       active = false;
     };
-  }, [available, enabled, planner.agenda, planner.now, preference, bills]);
+  }, [
+    quiet,
+    available,
+    enabled,
+    planner.agenda,
+    planner.now,
+    preference,
+    bills,
+  ]);
 
   const count = upcoming.length;
   const content = (
     <>
       {new Date(planner.today).getUTCDay() === 0 && (
-        <a className="mb-3 block rounded-xl bg-emerald-300/10 p-3 text-sm text-emerald-200"
-          href="#reports" onClick={() => setOpen(false)}>
+        <a
+          className="mb-3 block rounded-xl bg-emerald-300/10 p-3 text-sm text-emerald-200"
+          href="#reports"
+          onClick={() => setOpen(false)}
+        >
           View your Sunday report
         </a>
       )}
+      <p className="text-xs">
+        Alerts run while the app is open. Sleeping devices may delay delivery.
+      </p>
+      <label>
+        <input
+          type="checkbox"
+          checked={quiet}
+          onChange={(e) => {
+            write(preference + ":quiet", String(e.target.checked));
+            quietHours(e.target.checked);
+          }}
+        />{" "}
+        Quiet from 10 PM to 7 AM Manila
+      </label>
+      <button
+        onClick={() => {
+          write(preference + ":snooze", String(Date.now() + 1800000));
+          setMessage("Alerts paused for 30 minutes");
+        }}
+      >
+        Pause 30 min
+      </button>
       <p className="font-semibold">Due within 48 hours</p>
       <ul className="my-2 max-h-64 space-y-2 overflow-auto text-sm">
         {upcoming.map((item) => (

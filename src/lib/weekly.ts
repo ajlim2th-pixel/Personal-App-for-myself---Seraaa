@@ -25,7 +25,7 @@ export function summarize(data: WeekData, start: string, end: string) {
     (o) => o.status === "Done" && o.completedOn && inside(o.completedOn),
   ).length;
   const marks = data.attendance.filter(
-    (a) => inside(a.date) && a.mark !== "Excused",
+    (a) => inside(a.date) && a.mark !== "Excused" && a.mark !== "Cancelled",
   );
   const attended = marks.filter(
     (a) => a.mark === "Present" || a.mark === "Late",

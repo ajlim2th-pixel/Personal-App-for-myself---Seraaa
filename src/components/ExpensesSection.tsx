@@ -2,6 +2,8 @@
 
 import WalletInsights from "./WalletInsights";
 
+import { useRecords } from "@/hooks/useRecords";
+import type { Preferences } from "./Library";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import WalletGrid from "@/components/WalletGrid";
@@ -43,6 +45,7 @@ function EntryForm({
   ready: boolean;
   close?: () => void;
 }) {
+  const preferences = useRecords<Preferences>("preferences").rows?.wallets;
   const original = action?.entry;
 
   const removing = action?.mode === "delete";
@@ -142,7 +145,8 @@ function EntryForm({
           {" · "}
           {php(original.cents)}
           {" · "}
-          {walletNames[original.wallet]}
+          {preferences?.aliases?.[original.wallet] ||
+            walletNames[original.wallet]}
           {" · "}
           {original.date}
 
@@ -218,7 +222,7 @@ function EntryForm({
                   )
                   .map((id) => (
                     <option key={id} value={id}>
-                      {walletNames[id]}
+                      {preferences?.aliases?.[id] || walletNames[id]}
                     </option>
                   ))}
               </select>
@@ -332,6 +336,7 @@ export default function ExpensesSection({
   today: string;
   tab: "Accounts" | "Insights" | "Plan";
 }) {
+  const preferences = useRecords<Preferences>("preferences").rows?.wallets;
   const finance = useFinance(tab === "Accounts");
 
   const [action, setAction] = useState<Action | null>(null);
@@ -425,7 +430,8 @@ export default function ExpensesSection({
                   <p className="text-sm text-emerald-100/70">
                     {entry.date}
                     {" · "}
-                    {walletNames[entry.wallet]}
+                    {preferences?.aliases?.[entry.wallet] ||
+                      walletNames[entry.wallet]}
                     {" · "}
                     {kindLabels[entry.kind]}
                   </p>

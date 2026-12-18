@@ -3,7 +3,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNotes, type Workspace } from "@/hooks/useNotes";
-import { bytes, markdown, pack, type Note } from "@/types/notes";
+import { courseName, courseId } from "@/lib/courses";
+import { block, bytes, markdown, pack, type Note } from "@/types/notes";
+import {
+  SaveTemplate,
+  NotebookTools,
+  Versions,
+  Recovery,
+} from "./NotebookTools";
+import { Search } from "lucide-react";
 import NotesSidebar, { Modal } from "./NotesSidebar";
 import { lazy, Suspense } from "react";
 import "../app/paper.css";
@@ -12,7 +20,13 @@ const PaperEditor = lazy(() => import("./PaperEditor"));
 const glass =
   "bg-[#091914]/80 backdrop-blur-md border border-emerald-500/25 rounded-2xl";
 const link = (id: string) => "#notes/" + encodeURIComponent(id);
-const label = (n: Note) => n.title || "Untitled";
+const label = (n: Note) =>
+  n.title ||
+  n.blocks[0]?.text
+    ?.replace(/^#+\s*/, "")
+    .split("\n")[0]
+    .slice(0, 70) ||
+  "Untitled";
 const time = (t: number) =>
   t
     ? new Date(t).toLocaleString("en-PH", {
@@ -64,7 +78,7 @@ function Switcher({
     () =>
       w.notes.map((n) => ({
         n,
-        body: markdown(n, false),
+        body: markdown(n, false) + " " + (n.tags || []).join(" "),
         sub: w.subjects.find((s) => s.id === n.subjectId)?.name || "",
       })),
     [w.notes, w.subjects],
@@ -81,7 +95,15 @@ function Switcher({
     ...data.map(({ n, body, sub }) => ({
       id: n.id,
       name: label(n),
-      sub,
+      sub:
+        q && body.toLowerCase().includes(q)
+          ? sub +
+            " · " +
+            body.slice(
+              Math.max(0, body.toLowerCase().indexOf(q) - 20),
+              body.toLowerCase().indexOf(q) + 55,
+            )
+          : sub,
       subject: false,
       score: Math.min(
         fuzzy(label(n), q),
@@ -170,16 +192,70 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
     w.subjects.find((s) => s.name === "General") ||
     w.subjects[0];
   const sid = subject?.id || "";
+  useEffect(() => {
+    if (id !== "lecture" || !w.ready) return;
+    const key = "startLecture";
+    const data = sessionStorage.getItem(key);
+    if (!data) return;
+    sessionStorage.removeItem(key);
+    const { subject, date, catchUp } = JSON.parse(data);
+    const title = courseName(subject);
+    const group =
+      w.subjects.find(
+        (s) => courseId(s.name) === courseId(subject) || s.name === title,
+      )?.id || w.addSubject(title);
+    const copy = {
+      title: title + " · " + date + (catchUp ? " · Catch-up" : ""),
+      icon: "",
+      blocks: (catchUp
+        ? [
+            "Request lecture notes",
+            "Check assignments",
+            "Plan replacement study time",
+          ]
+        : ["Key ideas", "Examples", "Questions"]
+      ).map((text) => ({
+        ...block(),
+        text,
+        type: catchUp ? "todo" : "h2",
+        checked: false,
+      })),
+    } as Note;
+    open(w.create(group, null, copy));
+  }, [id, w.ready]);
   const parent = w.notes.find((n) => n.id === note?.parentId);
   const kids = w.notes.filter((n) => n.parentId === id);
   const landing = !note && !chosen;
-  const visiblePages = w.notes.filter((n) => landing || n.subjectId === sid);
+  const [filter, filterBy] = useState("Recent"),
+    [sort, order] = useState("Newest"),
+    [limit, more] = useState(30);
+  const visiblePages = w.notes
+    .filter(
+      (n) =>
+        (landing || n.subjectId === sid) &&
+        !w.blank(n.id) &&
+        (filter === "Pinned"
+          ? n.isPinned
+          : filter === "Offline"
+            ? w.dirty(n.id)
+            : filter === "Recovered"
+              ? !!n.conflictOf
+              : true),
+    )
+    .sort((a, b) =>
+      sort === "Title"
+        ? label(a).localeCompare(label(b))
+        : sort === "Oldest"
+          ? a.updatedAt - b.updatedAt
+          : b.updatedAt - a.updatedAt,
+    );
   const dirty = note && w.dirty(id);
   const size = useMemo(
     () => (note ? bytes(pack(note, subject?.name || "")) : 0),
     [note, subject],
   );
   function open(target: string) {
+    if (target !== id) w.discardBlank(id);
     w.flush();
     setDrawer(false);
     setModal("");
@@ -282,7 +358,7 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
   async function copy(n: Note) {
     try {
       await navigator.clipboard.writeText(markdown(n));
-      tell("Markdown copied for Magic Import");
+      tell("Markdown copied without images");
     } catch {
       setModal("copy");
     }
@@ -299,13 +375,19 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
   function patch(data: Partial<Note>) {
     if (note) w.change({ ...note, ...data });
   }
-  const status = !w.online
-    ? "Offline Draft"
-    : dirty
-      ? w.error
-        ? "Draft · Retry"
-        : "Saving…"
-      : "Saved ✓";
+  const status = w.blank(id)
+    ? "New"
+    : w.failures[id]
+      ? "Retry"
+      : dirty
+        ? !w.online
+          ? "On device"
+          : "Saving…"
+        : note?.conflictOf
+          ? "Recovered"
+          : !w.online || w.cached
+            ? "Cached"
+            : "Synced";
   return (
     <div ref={frame} className="nb-screen" data-paper={!!note}>
       <div className={note ? "paper-shell" : "nb-frame " + glass}>
@@ -330,27 +412,33 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
         )}
         {note ? (
           <Suspense fallback={<p>Opening document…</p>}>
-            <PaperEditor
+            <Recovery
               key={note.id}
               note={note}
-              patch={patch}
-              status={status}
-              save={() => w.flush(id)}
-              exit={() => selectSubject("")}
-              browse={() => setDrawer(true)}
-              size={size}
-              w={w}
-              modal={setModal}
-              notify={tell}
-              create={() => create()}
-              subpage={() => create(sid, id)}
-              duplicate={() => create(sid, note.parentId, note)}
-              copy={() => void copy(note)}
-              download={() => download(note)}
-              open={open}
-              parent={parent}
-              kids={kids}
-            />
+              history={() => setModal("history")}
+            >
+              <PaperEditor
+                key={note.id}
+                note={note}
+                patch={patch}
+                status={status}
+                save={() => w.flush(id)}
+                exit={() => selectSubject(sid)}
+                browse={() => setDrawer(true)}
+                size={size}
+                w={w}
+                modal={setModal}
+                notify={tell}
+                create={() => create()}
+                subpage={() => create(sid, id)}
+                duplicate={() => create(sid, note.parentId, note)}
+                copy={() => void copy(note)}
+                download={() => download(note)}
+                open={open}
+                parent={parent}
+                kids={kids}
+              />
+            </Recovery>
           </Suspense>
         ) : (
           <main className="nb-page" inert={side && narrow}>
@@ -370,7 +458,7 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
                   aria-label="Search notes"
                   onClick={() => setModal("search")}
                 >
-                  ⌕
+                  <Search size={18} />
                 </button>
                 <button
                   aria-label="Keyboard shortcuts"
@@ -402,37 +490,79 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
                 )}
                 <div className="nb-row">
                   <button disabled={!w.ready} onClick={() => create()}>
-                    + New Page
+                    + New note {landing ? "" : "in " + subject?.name}
                   </button>
-                  <button onClick={() => show(true)}>Manage subjects</button>
+                  <button onClick={() => setModal("templates")}>
+                    New paper & import
+                  </button>
+                  <button onClick={() => show(true)}>Subjects</button>
+                  <button onClick={() => setModal("trash")}>Trash</button>
+                  {w.undo && <button onClick={w.undo}>Undo delete</button>}
                 </div>
                 {!landing && (
                   <button onClick={() => selectSubject("")}>All notes</button>
                 )}
+                <div className="nb-row">
+                  <select
+                    aria-label="Show notes"
+                    value={filter}
+                    onChange={(e) => filterBy(e.target.value)}
+                  >
+                    {["Recent", "Pinned", "Offline", "Recovered"].map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Sort by"
+                    value={sort}
+                    onChange={(e) => order(e.target.value)}
+                  >
+                    {["Newest", "Oldest", "Title"].map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                  <small role="status">
+                    {w.pending} pending ·{" "}
+                    {!w.online || w.cached
+                      ? "Cached"
+                      : w.lastSync
+                        ? "Synced " + new Date(w.lastSync).toLocaleTimeString()
+                        : "Connecting"}
+                  </small>
+                </div>
                 <div className="nb-recent">
                   <h2>{landing ? "Recently edited" : "Pages"}</h2>
                   {w.ready && !visiblePages.length && (
                     <p>
-                      Create a page, then type / to add a checklist, heading or
-                      table.
+                      Use Insert or type / for headings, checklists and tables.
                     </p>
                   )}
-                  {visiblePages.map((n) => (
+                  {visiblePages.slice(0, limit).map((n) => (
                     <button
+                      title={label(n) + " · " + time(n.updatedAt)}
                       className="nb-between"
                       key={n.id}
                       onClick={() => open(n.id)}
                     >
                       <span>{n.isPinned ? "★" : n.icon || "▤"}</span>
                       <span className="nb-name">
-                        {label(n)}
+                        <strong>{label(n)}</strong>
                         <small>
+                          {w.dirty(n.id) ? "Draft · " : ""}
                           {w.subjects.find((s) => s.id === n.subjectId)?.name}
                         </small>
                       </span>
-                      <small>{time(n.updatedAt)}</small>
+                      <small>
+                        {new Date(n.updatedAt).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </small>
                     </button>
                   ))}
+                  {visiblePages.length > limit && (
+                    <button onClick={() => more(limit + 30)}>More notes</button>
+                  )}
                 </div>
               </div>
             </div>
@@ -444,6 +574,21 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
           </div>
         )}
       </div>
+      {modal === "templates" && (
+        <NotebookTools w={w} sid={sid} open={open} close={() => setModal("")} />
+      )}
+      {modal === "template" && note && (
+        <SaveTemplate note={note} close={() => setModal("")} />
+      )}
+      {(modal === "history" || modal === "trash") && (
+        <Versions
+          note={modal === "history" ? note : undefined}
+          w={w}
+          sid={sid}
+          open={open}
+          close={() => setModal("")}
+        />
+      )}
       {modal === "search" && (
         <Switcher
           w={w}
@@ -504,8 +649,8 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
       {modal === "delete" && note && (
         <Modal title="Delete this page?" close={() => setModal("")}>
           <p>
-            {label(note)} will be deleted permanently. Subpages will move to the
-            top of the subject.
+            {label(note)} will move to Trash. Subpages will move to the top of
+            the subject.
           </p>
           <button
             disabled={w.busy}
@@ -525,7 +670,7 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
 }
 
 export default function NotesSection({ page }: { page: string | null }) {
-  const w = useNotes();
+  const w = useNotes(page === null);
   if (page !== null && typeof document !== "undefined")
     return createPortal(<WorkspaceView w={w} id={page} />, document.body);
   return (
@@ -545,19 +690,23 @@ export default function NotesSection({ page }: { page: string | null }) {
         {w.ready
           ? w.subjects.length +
             " subjects · " +
-            w.notes.filter((n) => !w.dirty(n.id)).length +
+            (w.total ??
+              w.notes.filter((n) => !w.dirty(n.id) && !w.blank(n.id)).length) +
             " saved notes"
           : "Loading your notes…"}
       </p>
       {w.error && <p role="alert">{w.error}</p>}
-      {w.notes.slice(0, 3).map((n) => (
-        <a key={n.id} className="nb-between" href={link(n.id)}>
-          <span>
-            {n.icon || "▤"} {label(n)}
-          </span>
-          <small>{time(n.updatedAt)}</small>
-        </a>
-      ))}
+      {w.notes
+        .filter((n) => !w.blank(n.id))
+        .slice(0, 3)
+        .map((n) => (
+          <a key={n.id} className="nb-between" href={link(n.id)}>
+            <span>
+              {n.icon || "▤"} {label(n)}
+            </span>
+            <small>{time(n.updatedAt)}</small>
+          </a>
+        ))}
     </article>
   );
 }

@@ -189,7 +189,10 @@ export default function NotesSidebar({
                   className="nb-name"
                   title={s.name}
                   onDoubleClick={() => edit(s.id)}
-                  onClick={() => setFold({ ...fold, [s.id]: expanded })}
+                  onClick={() => {
+                    setFold({ ...fold, [s.id]: false });
+                    choose(s.id);
+                  }}
                 >
                   <i style={{ background: s.color }} /> {s.icon} {s.name}
                 </button>
@@ -305,7 +308,8 @@ export default function NotesSidebar({
         <Modal title={"Delete " + remove.name + "?"} close={() => ask(null)}>
           <p>
             {count
-              ? count + " pages including subpages. Deleting them is permanent."
+              ? count +
+                " pages including subpages. Pages can be recovered from Trash."
               : "This subject is empty."}
           </p>
           {count > 0 && (
