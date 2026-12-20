@@ -1,0 +1,305 @@
+/* Keep the swipe track inside its row, including inside a scrollable dialog. */
+.nb-screen .note-row {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.nb-recent .note-row {
+  border-top: 1px solid var(--line);
+}
+.nb-screen .note-track {
+  display: flex;
+  align-items: stretch;
+  transform: translateX(var(--drag, var(--rest, 0px)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .note-row:not([data-dragging]) .note-track {
+    transition: transform 0.2s ease-out;
+  }
+}
+.note-face {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 0 0 100%;
+}
+.nb-screen .note-face > :first-child {
+  flex: 1;
+  min-width: 0;
+  border-top: 0;
+}
+.nb-screen .note-face button {
+  min-height: 44px;
+}
+.nb-screen .note-face .note-options {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  color: var(--dim);
+  padding: 0;
+}
+.nb-screen .note-track :is(.note-delete, .note-pin),
+.nb-screen .note-track :is(.note-delete, .note-pin):hover {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: var(--action-width);
+  color: #fff;
+  background: #bd2849;
+  font-weight: 700;
+  border-radius: 12px;
+  margin-block: 2px;
+  padding: 4px;
+  min-height: 44px;
+}
+.nb-screen .note-track .note-delete:active {
+  background: #991b36;
+}
+.nb-screen .note-result {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.nb-screen .note-result > span {
+  font-weight: 650;
+}
+.nb-screen .note-result small {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nb-screen .note-result[aria-current="true"] {
+  background: var(--raised, #34d39918);
+  color: var(--mint);
+}
+.nb-screen .nb-modal:has(.note-commands) strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.nb-screen .nb-modal:has(.note-commands) {
+  width: min(345px, 92vw);
+}
+.nb-screen .note-commands,
+.note-commands form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+.nb-screen .note-commands button {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.nb-screen .note-commands .nb-danger {
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 10px 10px;
+}
+.nb-screen .note-commands small {
+  padding: 0 10px 8px;
+}
+.nb-screen .note-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 8px 4px 16px;
+  background: var(--paper, #0b241b);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 8px 28px #0002;
+  color: var(--ink, #ebfff6);
+  font-size: 14px;
+}
+.nb-screen > .note-undo {
+  position: absolute;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: min(320px, 94%);
+}
+.nb-screen[data-paper="true"] > .note-undo {
+  bottom: calc(54px + env(safe-area-inset-bottom));
+}
+.nb-screen .note-undo button {
+  font-weight: 750;
+  min-height: 44px;
+  color: var(--berry, #99ffcd);
+}
+.nb-screen .nb-modal .note-undo {
+  margin-top: 8px;
+}
+@media (max-width: 480px) {
+  .nb-screen .nb-recent .note-face .nb-between {
+    gap: 7px;
+  }
+  .nb-screen .note-face .nb-name strong {
+    font-size: 14px;
+  }
+}
+@media (max-width: 360px) {
+  .nb-screen .nb-recent .note-face .nb-between > small {
+    display: none;
+  }
+}
+@media print {
+  .note-undo {
+    display: none !important;
+  }
+}
+
+/* Both swipe actions sit outside the clipped face until deliberately revealed. */
+.nb-screen .note-track button.note-pin,
+.nb-screen .note-track button.note-pin:hover {
+  position: absolute;
+  right: 100%;
+  top: 0;
+  bottom: 0;
+  background: var(--mint);
+  color: #032518;
+}
+html[data-kitty] body .nb-screen .note-track button.note-pin,
+html[data-kitty] body .nb-screen .note-track button.note-pin:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+html[data-kitty] body .nb-screen .note-track button.note-delete:hover {
+  background: #bd2849;
+  color: white;
+}
+.nb-screen .note-list-head h2 {
+  margin: 0;
+  font-size: clamp(15px, 4vw, 17px);
+}
+.note-list-head {
+  margin-bottom: 6px;
+}
+.nb-screen .note-list-head button,
+.note-bulk button,
+.note-bulk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nb-screen .note-list-head button,
+.note-bulk,
+.note-favorite {
+  color: var(--berry, var(--mint));
+}
+.nb-screen .note-list-head button,
+.nb-screen .note-bulk button {
+  min-height: 44px;
+}
+.note-bulk strong {
+  flex: 1;
+  font-size: 14px;
+}
+.note-bulk button:first-child {
+  justify-content: center;
+}
+.note-bulk button.nb-danger {
+  color: var(--danger, #ff8c9e);
+}
+.note-commands p {
+  padding: 6px 10px;
+}
+.nb-screen .note-face .nb-between > svg {
+  flex: none;
+}
+.note-preview {
+  position: relative;
+  flex: none;
+  width: 41px;
+  height: 52px;
+  display: block;
+}
+.note-sheet {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #fff;
+  border: 1px solid #0002;
+  border-top-width: 3px;
+  box-shadow: 0 1px 4px #0002;
+  pointer-events: none;
+}
+.note-mini {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: block;
+  width: 155px;
+  transform-origin: top left;
+  transform: scale(0.2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    13px/1.36 system-ui,
+    sans-serif;
+  text-align: left;
+  color: #38404a;
+}
+.note-mini > * {
+  display: block;
+  margin-bottom: 5px;
+}
+.note-mini b {
+  font-size: 17px;
+  line-height: 1.25;
+  color: #14181d;
+}
+.note-mini .note-mini-grid {
+  height: 52px;
+  background:
+    repeating-linear-gradient(#849098 0 2px, transparent 2px 17px),
+    repeating-linear-gradient(90deg, #849098 0 2px, transparent 2px 38px);
+}
+.note-emoji {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  font-size: 16px;
+}
+@media (max-width: 480px) {
+  .nb-screen .note-bulk {
+    gap: 2px;
+  }
+  .nb-screen .note-bulk button {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .nb-screen .note-bulk strong {
+    font-size: 13px;
+  }
+  .nb-screen .note-list-head button {
+    padding-inline: 5px;
+  }
+  .note-preview {
+    width: 36px;
+    height: 46px;
+  }
+  .note-mini {
+    transform: scale(0.17);
+  }
+}
+@media (max-width: 350px) {
+  .note-bulk button:not(:first-child) svg {
+    display: none;
+  }
+}

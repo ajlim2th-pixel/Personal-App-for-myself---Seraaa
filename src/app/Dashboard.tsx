@@ -303,7 +303,7 @@ export default function Dashboard() {
             )}
             {view === "Grades" && <GradesSection planner={planner} />}
             {view === "Outputs" && <OutputsSection planner={planner} />}
-            {route !== null && (view === "Overview" || view === "Notes") && (
+            {route !== null && (
               <Suspense
                 fallback={
                   kitty && view === "Notes" ? (
@@ -316,7 +316,10 @@ export default function Dashboard() {
                 }
               >
                 <ClockContext.Provider value={clock}>
-                  <NotesSection page={view === "Notes" ? id : null} />
+                  <NotesSection
+                    page={view === "Notes" ? id : null}
+                    idle={view !== "Notes" && view !== "Overview"}
+                  />
                 </ClockContext.Provider>
               </Suspense>
             )}

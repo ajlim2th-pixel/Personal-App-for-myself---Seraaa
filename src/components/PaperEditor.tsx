@@ -1247,7 +1247,7 @@ export default function PaperEditor(p: Props) {
           close={() => exportAs("")}
         />
       )}
-      {(w.failures[note.id] || w.error || p.size >= 850 * 1024) && (
+      {(w.unsafe(note.id) || w.failures[note.id] || w.error || p.size >= 850 * 1024) && (
         <button
           className="pd-alert"
           onClick={() => {
@@ -1255,7 +1255,7 @@ export default function PaperEditor(p: Props) {
             else w.warn("");
           }}
         >
-          {w.failures[note.id] ||
+          {(w.unsafe(note.id) && "Storage full. Keep this page open and export a copy.") || w.failures[note.id] ||
             w.error ||
             "Large note · " +
               Math.ceil(p.size / 1024) +

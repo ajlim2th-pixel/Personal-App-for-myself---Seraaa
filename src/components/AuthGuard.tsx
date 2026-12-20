@@ -1,4 +1,5 @@
 "use client";
+import { loadDrafts } from "@/lib/noteDrafts";
 import { KittyAccount } from "./KittyTheme";
 
 import {
@@ -156,21 +157,41 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
                   doc(db, "workspaceMembers", user.uid),
                   { includeMetadataChanges: true },
                   (snap) => {
-                    if (snap.metadata.fromCache) return;
                     const m = snap.data();
-                    if (
+                    const approved =
                       m?.active === true &&
                       m.email === token.claims.email &&
-                      Number(token.claims.auth_time) >= m.validFrom
-                    )
-                      ready(m.kitty === true);
+                      Number(token.claims.auth_time) >= m.validFrom;
+                    if (snap.metadata.fromCache) {
+                      // A personal device may reopen an existing, unexpired
+                      // session offline. Never trust a pending local edit.
+                      if (
+                        !navigator.onLine &&
+                        !snap.metadata.hasPendingWrites &&
+                        sessionStorage.getItem("shared") !== "yes" &&
+                        Date.parse(token.expirationTime) > Date.now() &&
+                        approved
+                      )
+                        ready(m.kitty === true);
+                      return;
+                    }
+                    if (approved) ready(m.kitty === true);
                     else reject();
                   },
                   reject,
                 );
               })
-              .catch(() => {
-                if (navigator.onLine) reject();
+              .catch((error) => {
+                if (current !== version) return;
+                if (
+                  error?.code === "auth/network-request-failed" &&
+                  navigator.onLine
+                ) {
+                  setSession({
+                    status: "error",
+                    message: "Reconnect and reload to verify your session.",
+                  });
+                } else if (navigator.onLine) reject();
               });
           } catch {
             reject();
@@ -240,27 +261,34 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => {
-              const uid = session.user.uid;
-              const dirty =
-                !!sessionStorage.getItem("scratch:" + uid) ||
-                [localStorage, sessionStorage].some((s) =>
-                  Object.keys(s).some((k) =>
-                    k.startsWith("emerald.notes.1:" + uid + ":"),
-                  ),
-                );
-              if (
-                dirty &&
-                !confirm(
-                  "There are unsynced notes. Return to Notes to sync or download them before leaving. Sign out anyway?",
-                )
-              )
-                return;
+            onClick={() =>
               void runAuth(async () => {
+                const uid = session.user.uid;
+                const prefix = "emerald.notes.1:" + uid + ":";
+                let dirty = false;
+                try {
+                  dirty =
+                    !!sessionStorage.getItem("scratch:" + uid) ||
+                    [localStorage, sessionStorage].some((s) =>
+                      Object.keys(s).some((k) => k.startsWith(prefix)),
+                    );
+                  if (!dirty && sessionStorage.getItem("shared") !== "yes")
+                    dirty = (await loadDrafts(prefix)).length > 0;
+                } catch {
+                  dirty = true;
+                }
+                if (
+                  dirty &&
+                  !confirm(
+                    "There are unsynced notes. Return to Notes to sync or download them before leaving. Sign out anyway?",
+                  )
+                )
+                  return;
+                if (getClientAuth().currentUser?.uid !== uid) return;
                 await signOut(getClientAuth());
                 location.reload();
-              });
-            }}
+              })
+            }
             className="min-h-11 shrink-0 rounded-lg border border-emerald-400/25 bg-[#091914] px-3 py-2 hover:border-emerald-300/60 disabled:opacity-50"
           >
             Sign out

@@ -703,7 +703,18 @@
   html[data-kitty] body .nb-screen :is(.pd-name, .nb-title) {
     background: transparent;
   }
+  /* Paper uses a light palette of its own, even inside velvet chrome. */
   html[data-kitty] body .nb-screen .pd-editor .pd-body {
+    --paper: #fff;
+    --ink: #171717;
+    --secondary: #494949;
+    --wash: #fff6fa;
+    --raised: #ffe5ef;
+    --hair: #d6d6d6;
+    --rim: #b9a4ae;
+    --berry: #ab265a;
+    --primary: #c93f73;
+    color-scheme: light;
     background: var(--paper);
     color: var(--ink);
     caret-color: var(--berry);
@@ -737,9 +748,7 @@
   html[data-kitty] body .pd-editor .pd-body input[type="checkbox"] {
     accent-color: var(--primary);
   }
-  html[data-kitty] body .pd-editor .pd-body .rm-page-break {
-    background: var(--milk) !important;
-  }
+
   html[data-kitty] body .nb-screen :is(.pd-match, .pd-current) {
     background: var(--raised);
     color: var(--ink);
@@ -816,9 +825,6 @@
   html[data-kitty] body .nb-recent {
     padding: 14px;
     border-radius: 22px;
-  }
-  html[data-kitty] body .nb-recent button > span:first-child {
-    background: var(--paper);
   }
   html[data-kitty] body .nb-screen .pd-editor .pd-ruler,
   html[data-kitty] body .nb-screen .pd-editor .pd-ruler div {

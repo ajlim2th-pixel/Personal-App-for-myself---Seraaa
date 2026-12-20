@@ -12,7 +12,21 @@ import {
   Versions,
   Recovery,
 } from "./NotebookTools";
-import { Search } from "lucide-react";
+import { SelectionBar, NoteThumbnail } from "./NoteLibraryTools";
+import NoteSyncStatus from "./NoteSyncStatus";
+import NoteRow, { RowActions } from "./NoteRow";
+import "../app/noteRows.css";
+import {
+  Search,
+  Copy,
+  Pin,
+  FolderInput,
+  Pencil,
+  Trash2,
+  CheckCheck,
+  Circle,
+  CheckCircle2,
+} from "lucide-react";
 import NotesSidebar, { Modal } from "./NotesSidebar";
 import { lazy, Suspense } from "react";
 import "../app/paper.css";
@@ -63,6 +77,121 @@ type Result = {
   subject: boolean;
   score: number;
 };
+function NoteMenu({
+  note,
+  w,
+  close,
+  duplicate,
+  select,
+  pin,
+  remove,
+}: {
+  note: Note;
+  w: Workspace;
+  close: () => void;
+  duplicate: () => void;
+  select: () => void;
+  pin: () => void;
+  remove: () => void;
+}) {
+  const [mode, setMode] = useState<"actions" | "rename" | "move">("actions");
+  const title = label(note);
+  return (
+    <Modal
+      title={
+        mode === "rename"
+          ? "Rename note"
+          : mode === "move"
+            ? "Move to subject"
+            : title
+      }
+      close={close}
+    >
+      <div className="note-commands">
+        {mode === "actions" && (
+          <>
+            <button onClick={() => setMode("rename")}>
+              <Pencil size={17} />
+              Rename
+            </button>
+            <button onClick={pin}>
+              <Pin size={17} />
+              {note.isPinned ? "Unpin" : "Pin"}
+            </button>
+            {!w.blank(note.id) && (
+              <button onClick={select}>
+                <CheckCheck size={17} />
+                Select notes
+              </button>
+            )}
+            <button onClick={duplicate}>
+              <Copy size={17} />
+              Duplicate
+            </button>
+            <button onClick={() => setMode("move")}>
+              <FolderInput size={17} />
+              Move to
+            </button>
+            <button className="nb-danger" disabled={w.busy} onClick={remove}>
+              <Trash2 size={17} />
+              Delete
+            </button>
+            <small>Moves to Trash. Subpages stay in their subject.</small>
+          </>
+        )}
+        {mode === "rename" && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const title = String(
+                new FormData(e.currentTarget).get("title") || "",
+              ).trim();
+              if (title && title !== note.title)
+                w.change({ ...note, title }, true);
+              close();
+            }}
+          >
+            <input
+              name="title"
+              aria-label="Note title"
+              autoFocus
+              onFocus={(e) => e.target.select()}
+              defaultValue={note.title}
+              required
+            />
+            <button type="submit">Save name</button>
+          </form>
+        )}
+        {mode === "move" &&
+          w.subjects.map((s) => (
+            <button
+              key={s.id}
+              disabled={w.busy || s.id === note.subjectId}
+              onClick={async () => {
+                if (await w.organize(note, "move", s.id)) close();
+              }}
+            >
+              {s.icon} {s.name}
+            </button>
+          ))}
+        {w.error && <p role="alert">{w.error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+function UndoNotice({ w }: { w: Workspace }) {
+  if (!w.undo) return null;
+  return (
+    <div className="note-undo">
+      <span role="status">Moved to Trash</span>
+      <button disabled={w.busy} onClick={w.undo}>
+        Undo
+      </button>
+    </div>
+  );
+}
+
 function Switcher({
   w,
   pick,
@@ -84,6 +213,7 @@ function Switcher({
       })),
     [w.notes, w.subjects],
   );
+  const byId = useMemo(() => new Map(w.notes.map((n) => [n.id, n])), [w.notes]);
   const q = text.toLowerCase().trim();
   const results: Result[] = [
     ...w.subjects.map((s) => ({
@@ -145,25 +275,31 @@ function Switcher({
           }
         }}
       />
-      <div
-        className="nb-results"
-        ref={list}
-        role="listbox"
-        aria-label="Results"
-      >
-        {results.map((r, i) => (
-          <button
-            key={String(r.subject) + r.id}
-            role="option"
-            aria-selected={i === at}
-            onClick={() => pick(r)}
-          >
-            <span>{r.name}</span>
-            <small>{r.sub}</small>
-          </button>
-        ))}
+      <div className="nb-results" ref={list} role="group" aria-label="Results">
+        {results.map((r, i) => {
+          const item = (
+            <button
+              key={String(r.subject) + r.id}
+              className="note-result"
+              aria-current={i === at}
+              onClick={() => pick(r)}
+            >
+              <span>{r.name}</span>
+              <small>{r.sub}</small>
+            </button>
+          );
+          return r.subject ? (
+            item
+          ) : (
+            <NoteRow key={"note-" + r.id} note={byId.get(r.id)!}>
+              {item}
+            </NoteRow>
+          );
+        })}
       </div>
       {!results.length && <p>No matches</p>}
+      {w.error && <p role="alert">{w.error}</p>}
+      <UndoNotice w={w} />
     </Modal>
   );
 }
@@ -187,6 +323,9 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
   const [modal, setModal] = useState(id === "find" ? "search" : "");
   const [drawer, setDrawer] = useState(false);
   const [chosen, choose] = useState("");
+  const [selection, setSelection] = useState<Set<string> | null>(null);
+  const [menuId, setMenuId] = useState("");
+  const menuNote = w.notes.find((n) => n.id === menuId);
   const [toast, tell] = useState("");
   const note = w.notes.find((n) => n.id === id);
   const subject =
@@ -239,10 +378,12 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
         (filter === "Pinned"
           ? n.isPinned
           : filter === "Offline"
-            ? w.dirty(n.id)
-            : filter === "Recovered"
-              ? !!n.conflictOf
-              : true),
+            ? w.available(n.id)
+            : filter === "Pending"
+              ? w.dirty(n.id)
+              : filter === "Recovered"
+                ? !!n.conflictOf
+                : true),
     )
     .sort((a, b) =>
       sort === "Title"
@@ -251,12 +392,29 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
           ? a.updatedAt - b.updatedAt
           : b.updatedAt - a.updatedAt,
     );
+  const shown = visiblePages.slice(0, limit);
+  const selected = selection ? shown.filter((n) => selection.has(n.id)) : [];
+  const allShown = shown.length > 0 && selected.length === shown.length;
+  function togglePage(key: string) {
+    setSelection((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+  function pin(n: Note) {
+    if (w.busy) return;
+    w.change({ ...n, isPinned: !n.isPinned }, true);
+    setMenuId("");
+  }
   const dirty = note && w.dirty(id);
   const size = useMemo(
     () => (note ? bytes(pack(note, subject?.name || "")) : 0),
     [note, subject],
   );
   function open(target: string) {
+    setSelection(null);
     if (target !== id) w.discardBlank(id);
     w.flush();
     setDrawer(false);
@@ -317,7 +475,7 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
   }, [toast]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || menuNote) return;
       if (
         e.target instanceof Element &&
         e.target !== document.body &&
@@ -325,6 +483,11 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
         !e.target.closest(".nb-nav")
       )
         return;
+      if (selection && !note && !modal) {
+        if (e.key === "Escape" && !frame.current?.querySelector("dialog[open]"))
+          setSelection(null);
+        return;
+      }
       if (note && !modal && e.key === "Escape") {
         setDrawer(false);
         return;
@@ -357,6 +520,15 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
+  async function remove(n: Note) {
+    setMenuId("");
+    if (await w.organize(n, "delete")) {
+      if (id === n.id) selectSubject(sid);
+    } else {
+      setDrawer(false);
+      if (narrow) show(false);
+    }
+  }
   async function copy(n: Note) {
     try {
       await navigator.clipboard.writeText(markdown(n));
@@ -377,248 +549,420 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
   function patch(data: Partial<Note>) {
     if (note) w.change({ ...note, ...data });
   }
-  const status = w.blank(id)
-    ? "New"
-    : w.failures[id]
-      ? "Retry"
-      : dirty
-        ? !w.online
-          ? "On device"
-          : "Saving…"
-        : note?.conflictOf
-          ? "Recovered"
-          : !w.online || w.cached
-            ? "Cached"
-            : "Synced";
+  const status = w.unsafe(id)
+    ? "Unsaved"
+    : dirty && !w.online
+      ? w.shared
+        ? "In tab"
+        : "On device"
+      : w.blank(id)
+        ? "New"
+        : w.failures[id]
+          ? "Retry"
+          : dirty
+            ? "Saving…"
+            : note?.conflictOf
+              ? "Recovered"
+              : !w.online || w.cached
+                ? "Cached"
+                : "Synced";
   return (
-    <div ref={frame} className="nb-screen" data-paper={!!note}>
-      <div className={note ? "paper-shell" : "nb-frame " + glass}>
-        {(note ? drawer : side && narrow) && (
-          <button
-            className="nb-scrim"
-            aria-label="Close sidebar"
-            onClick={() => (note ? setDrawer(false) : show(false))}
-          />
-        )}
-        {(note ? drawer : side) && (
-          <NotesSidebar
-            w={w}
-            sid={sid}
-            selected={id}
-            open={open}
-            choose={selectSubject}
-            create={create}
-            search={() => setModal("search")}
-            close={() => (note ? setDrawer(false) : show(false))}
-          />
-        )}
-        {note ? (
-          <Suspense fallback={<p>Opening document…</p>}>
-            <Recovery
-              key={note.id}
-              note={note}
-              history={() => setModal("history")}
-            >
-              <PaperEditor
+    <RowActions.Provider
+      value={{ busy: w.busy, menu: (n) => setMenuId(n.id), remove, pin }}
+    >
+      <div ref={frame} className="nb-screen" data-paper={!!note}>
+        <div className={note ? "paper-shell" : "nb-frame " + glass}>
+          {(note ? drawer : side && narrow) && (
+            <button
+              className="nb-scrim"
+              aria-label="Close sidebar"
+              onClick={() => (note ? setDrawer(false) : show(false))}
+            />
+          )}
+          {(note ? drawer : side) && (
+            <NotesSidebar
+              w={w}
+              sid={sid}
+              selected={id}
+              open={open}
+              choose={selectSubject}
+              create={create}
+              search={() => setModal("search")}
+              close={() => (note ? setDrawer(false) : show(false))}
+            />
+          )}
+          {note ? (
+            <Suspense fallback={<p>Opening document…</p>}>
+              <Recovery
                 key={note.id}
                 note={note}
-                patch={patch}
-                status={status}
-                save={() => w.flush(id)}
-                exit={() => selectSubject(sid)}
-                browse={() => setDrawer(true)}
-                size={size}
-                w={w}
-                modal={setModal}
-                notify={tell}
-                create={() => create()}
-                subpage={() => create(sid, id)}
-                duplicate={() => create(sid, note.parentId, note)}
-                copy={() => void copy(note)}
-                download={() => download(note)}
-                open={open}
-                parent={parent}
-                kids={kids}
-              />
-            </Recovery>
-          </Suspense>
-        ) : (
-          <main className="nb-page" inert={side && narrow}>
-            <header className="nb-head">
-              <div className="nb-between">
-                <button
-                  aria-label="Toggle sidebar"
-                  aria-expanded={side}
-                  onClick={() => show(!side)}
-                >
-                  ☰
-                </button>
-                <button className="nb-name" onClick={() => selectSubject(sid)}>
-                  {landing ? "Notes" : subject?.name || "Notes"} / Pages
-                </button>
-                <button
-                  aria-label="Search notes"
-                  onClick={() => setModal("search")}
-                >
-                  <Search size={18} />
-                </button>
-                <button
-                  aria-label="Keyboard shortcuts"
-                  onClick={() => setModal("help")}
-                >
-                  ⌘/
-                </button>
-              </div>
-            </header>
-            {w.error && (
-              <button
-                role="alert"
-                className="nb-danger"
-                onClick={() => w.warn("")}
+                history={() => setModal("history")}
               >
-                {w.error} ×
-              </button>
-            )}
-            {w.busy && <p role="status">Updating pages…</p>}
-            <div key={id} className="nb-scroll" inert={w.busy}>
-              <div className="max-w-3xl mx-auto">
-                <h1>{landing ? "Notes" : subject?.name || "Notes"}</h1>
-                {!w.ready && (
-                  <p>
-                    {w.online
-                      ? "Loading notes…"
-                      : "Connect once to initialize subjects."}
-                  </p>
+                <PaperEditor
+                  key={note.id}
+                  note={note}
+                  patch={patch}
+                  status={status}
+                  save={() => w.flush(id)}
+                  exit={() => selectSubject(sid)}
+                  browse={() => setDrawer(true)}
+                  size={size}
+                  w={w}
+                  modal={setModal}
+                  notify={tell}
+                  create={() => create()}
+                  subpage={() => create(sid, id)}
+                  duplicate={() => create(sid, note.parentId, note)}
+                  copy={() => void copy(note)}
+                  download={() => download(note)}
+                  open={open}
+                  parent={parent}
+                  kids={kids}
+                />
+              </Recovery>
+            </Suspense>
+          ) : (
+            <main className="nb-page" inert={side && narrow}>
+              <header className="nb-head">
+                {selection ? (
+                  <SelectionBar
+                    w={w}
+                    selected={selected}
+                    cancel={() => setSelection(null)}
+                    done={(message) => {
+                      setSelection(null);
+                      tell(message);
+                    }}
+                  />
+                ) : (
+                  <div className="nb-between">
+                    <button
+                      aria-label="Toggle sidebar"
+                      aria-expanded={side}
+                      onClick={() => show(!side)}
+                    >
+                      ☰
+                    </button>
+                    <button
+                      className="nb-name"
+                      onClick={() => selectSubject(sid)}
+                    >
+                      {landing ? "Notes" : subject?.name || "Notes"} / Pages
+                    </button>
+                    <button
+                      aria-label="Search notes"
+                      onClick={() => setModal("search")}
+                    >
+                      <Search size={18} />
+                    </button>
+                    <button
+                      aria-label="Keyboard shortcuts"
+                      onClick={() => setModal("help")}
+                    >
+                      ⌘/
+                    </button>
+                  </div>
                 )}
-                <div className="nb-row">
-                  <button disabled={!w.ready} onClick={() => create()}>
-                    + New note {landing ? "" : "in " + subject?.name}
-                  </button>
-                  <button onClick={() => setModal("templates")}>
-                    New paper & import
-                  </button>
-                  <button onClick={() => show(true)}>Subjects</button>
-                  <button onClick={() => setModal("trash")}>Trash</button>
-                  {w.undo && <button onClick={w.undo}>Undo delete</button>}
-                </div>
-                {!landing && (
-                  <button onClick={() => selectSubject("")}>All notes</button>
-                )}
-                <div className="nb-row">
-                  <select
-                    aria-label="Show notes"
-                    value={filter}
-                    onChange={(e) => filterBy(e.target.value)}
-                  >
-                    {["Recent", "Pinned", "Offline", "Recovered"].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Sort by"
-                    value={sort}
-                    onChange={(e) => order(e.target.value)}
-                  >
-                    {["Newest", "Oldest", "Title"].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                  <small role="status">
-                    {w.pending} pending ·{" "}
-                    {!w.online || w.cached
-                      ? "Cached"
-                      : w.lastSync
-                        ? "Synced " + new Date(w.lastSync).toLocaleTimeString()
-                        : "Connecting"}
-                  </small>
-                </div>
-                <div className="nb-recent">
-                  <h2>{landing ? "Recently edited" : "Pages"}</h2>
-                  {w.ready && !visiblePages.length && (
+              </header>
+              {w.error && (
+                <button
+                  role="alert"
+                  className="nb-danger"
+                  onClick={() => w.warn("")}
+                >
+                  {w.error} ×
+                </button>
+              )}
+              {w.busy && <p role="status">Updating pages…</p>}
+              <div key={id} className="nb-scroll" inert={w.busy}>
+                <div className="max-w-3xl mx-auto">
+                  <h1>{landing ? "Notes" : subject?.name || "Notes"}</h1>
+                  {!w.ready && (
                     <p>
-                      Use Insert or type / for headings, checklists and tables.
+                      {w.online || !w.loaded
+                        ? "Loading notes…"
+                        : "Connect once to initialize subjects."}
                     </p>
                   )}
-                  {visiblePages.slice(0, limit).map((n) => (
-                    <button
-                      title={label(n) + " · " + time(n.updatedAt)}
-                      className="nb-between"
-                      key={n.id}
-                      onClick={() => open(n.id)}
-                    >
-                      <span>{n.isPinned ? (kitty ? "♥" : "★") : n.icon || "▤"}</span>
-                      <span className="nb-name">
-                        <strong>{label(n)}</strong>
-                        <small>
-                          {w.dirty(n.id) ? "Draft · " : ""}
-                          {w.subjects.find((s) => s.id === n.subjectId)?.name}
-                        </small>
-                      </span>
-                      <small>
-                        {new Date(n.updatedAt).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </small>
-                    </button>
-                  ))}
-                  {visiblePages.length > limit && (
-                    <button onClick={() => more(limit + 30)}>More notes</button>
+                  {!selection && (
+                    <>
+                      <div className="nb-row">
+                        <button disabled={!w.ready} onClick={() => create()}>
+                          + New note {landing ? "" : "in " + subject?.name}
+                        </button>
+                        <button onClick={() => setModal("templates")}>
+                          New paper & import
+                        </button>
+                        <button onClick={() => show(true)}>Subjects</button>
+                        <button onClick={() => setModal("trash")}>Trash</button>
+                      </div>
+                      {!landing && (
+                        <button onClick={() => selectSubject("")}>
+                          All notes
+                        </button>
+                      )}
+                      <div className="nb-row">
+                        <select
+                          aria-label="Show notes"
+                          value={filter}
+                          onChange={(e) => filterBy(e.target.value)}
+                        >
+                          {[
+                            "Recent",
+                            "Pinned",
+                            "Offline",
+                            "Pending",
+                            "Recovered",
+                          ].map((x) => (
+                            <option key={x}>{x}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Sort by"
+                          value={sort}
+                          onChange={(e) => order(e.target.value)}
+                        >
+                          {["Newest", "Oldest", "Title"].map((x) => (
+                            <option key={x}>{x}</option>
+                          ))}
+                        </select>
+                        <NoteSyncStatus w={w} />
+                      </div>
+                    </>
                   )}
+                  <div className="nb-recent">
+                    <div className="nb-between note-list-head">
+                      <h2>
+                        {filter !== "Recent"
+                          ? filter
+                          : landing
+                            ? "Recently edited"
+                            : "Pages"}
+                      </h2>
+                      {!!shown.length && (
+                        <button
+                          disabled={w.busy}
+                          onClick={() => {
+                            if (!selection || allShown) setSelection(new Set());
+                            else setSelection(new Set(shown.map((n) => n.id)));
+                          }}
+                        >
+                          <CheckCheck size={17} />
+                          {!selection
+                            ? "Select"
+                            : allShown
+                              ? "Clear"
+                              : shown.length < visiblePages.length
+                                ? "All shown"
+                                : "Select all"}
+                        </button>
+                      )}
+                    </div>
+                    {w.ready && !visiblePages.length && (
+                      <p>
+                        {filter === "Pending"
+                          ? "No drafts waiting to sync."
+                          : filter === "Offline"
+                            ? "No notes saved on this device."
+                            : filter !== "Recent"
+                              ? "No matching notes."
+                              : "Create a note to start writing."}
+                      </p>
+                    )}
+                    {shown.map((n) => (
+                      <NoteRow key={n.id} note={n} selecting={!!selection}>
+                        <button
+                          title={label(n) + " · " + time(n.updatedAt)}
+                          className="nb-between"
+                          aria-pressed={
+                            selection ? selection.has(n.id) : undefined
+                          }
+                          onClick={() =>
+                            selection ? togglePage(n.id) : open(n.id)
+                          }
+                        >
+                          <NoteThumbnail
+                            note={n}
+                            color={
+                              w.subjects.find((s) => s.id === n.subjectId)
+                                ?.color
+                            }
+                          />
+                          <span className="nb-name">
+                            <strong>{label(n)}</strong>
+                            <small>
+                              {n.isPinned && (
+                                <span
+                                  className="note-favorite"
+                                  aria-label="Pinned"
+                                >
+                                  {kitty ? "♥ " : "★ "}
+                                </span>
+                              )}
+                              {w.unsafe(n.id)
+                                ? "Unsaved · "
+                                : w.failures[n.id]
+                                  ? "Retry · "
+                                  : w.dirty(n.id)
+                                    ? "Draft · "
+                                    : ""}
+                              {
+                                w.subjects.find((s) => s.id === n.subjectId)
+                                  ?.name
+                              }
+                            </small>
+                          </span>
+                          {selection ? (
+                            selection.has(n.id) ? (
+                              <CheckCircle2 size={21} />
+                            ) : (
+                              <Circle size={21} />
+                            )
+                          ) : (
+                            <small>
+                              {new Date(n.updatedAt).toLocaleDateString(
+                                "en-US",
+                                {
+                                  month: "short",
+                                  day: "numeric",
+                                },
+                              )}
+                            </small>
+                          )}
+                        </button>
+                      </NoteRow>
+                    ))}
+                    {visiblePages.length > limit && (
+                      <button onClick={() => more(limit + 30)}>
+                        More notes
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
+            </main>
+          )}
+          {toast && !w.undo && (
+            <div className="nb-toast" role="status">
+              {toast}
             </div>
-          </main>
-        )}
-        {toast && (
-          <div className="nb-toast" role="status">
-            {toast}
+          )}
+        </div>
+        {!modal && <UndoNotice w={w} />}
+        {!modal && w.recoveredId && (
+          <div className="note-recovered" role="status">
+            <span>
+              This note changed on another device. Your edits were saved
+              separately.
+            </span>
+            <button
+              onClick={() => {
+                open(w.recoveredId);
+                w.recovered("");
+              }}
+            >
+              Open recovered copy
+            </button>
+            <button
+              aria-label="Dismiss recovery notice"
+              onClick={() => w.recovered("")}
+            >
+              ×
+            </button>
           </div>
         )}
-      </div>
-      {modal === "templates" && (
-        <NotebookTools w={w} sid={sid} open={open} close={() => setModal("")} />
-      )}
-      {modal === "template" && note && (
-        <SaveTemplate note={note} close={() => setModal("")} />
-      )}
-      {(modal === "history" || modal === "trash") && (
-        <Versions
-          note={modal === "history" ? note : undefined}
-          w={w}
-          sid={sid}
-          open={open}
-          close={() => setModal("")}
-        />
-      )}
-      {modal === "search" && (
-        <Switcher
-          w={w}
-          close={() => setModal("")}
-          pick={(r) => (r.subject ? selectSubject(r.id) : open(r.id))}
-        />
-      )}
-      {modal === "help" && (
-        <Modal title="Keyboard shortcuts" close={() => setModal("")}>
-          {shortcuts.map(([key, label]) => (
-            <p key={key}>
-              <kbd>⌘ / Ctrl + {key}</kbd>　{label}
+        {menuNote && (
+          <NoteMenu
+            key={menuNote.id}
+            note={menuNote}
+            w={w}
+            close={() => setMenuId("")}
+            pin={() => pin(menuNote)}
+            select={() => {
+              setMenuId("");
+              if (note || !shown.some((n) => n.id === menuNote.id)) {
+                choose("");
+                filterBy("Recent");
+                const rank = [...w.notes]
+                  .sort((a, b) => b.updatedAt - a.updatedAt)
+                  .findIndex((n) => n.id === menuNote.id);
+                order("Newest");
+                more(Math.max(limit, rank + 1));
+              }
+              open("");
+              setSelection(new Set([menuNote.id]));
+              requestAnimationFrame(() =>
+                frame.current
+                  ?.querySelector('.nb-recent button[aria-pressed="true"]')
+                  ?.scrollIntoView({ block: "nearest" }),
+              );
+            }}
+            duplicate={() => {
+              setMenuId("");
+              create(menuNote.subjectId, menuNote.parentId, menuNote);
+            }}
+            remove={() => void remove(menuNote)}
+          />
+        )}
+        {modal === "templates" && (
+          <NotebookTools
+            w={w}
+            sid={sid}
+            open={open}
+            close={() => setModal("")}
+          />
+        )}
+        {modal === "template" && note && (
+          <SaveTemplate note={note} close={() => setModal("")} />
+        )}
+        {(modal === "history" || modal === "trash") && (
+          <Versions
+            note={modal === "history" ? note : undefined}
+            w={w}
+            sid={sid}
+            open={open}
+            close={() => setModal("")}
+          />
+        )}
+        {modal === "search" && (
+          <Switcher
+            w={w}
+            close={() => setModal("")}
+            pick={(r) => (r.subject ? selectSubject(r.id) : open(r.id))}
+          />
+        )}
+        {modal === "help" && (
+          <Modal title="Keyboard shortcuts" close={() => setModal("")}>
+            {shortcuts.map(([key, label]) => (
+              <p key={key}>
+                <kbd>⌘ / Ctrl + {key}</kbd>　{label}
+              </p>
+            ))}
+            <p>
+              Use Insert for images, tables and other blocks. Type # or -
+              followed by a space for a heading or list.
             </p>
-          ))}
-          <p>
-            Use Insert for images, tables and other blocks. Type # or - followed
-            by a space for a heading or list.
-          </p>
-          <p>
-            Tab and Shift + Tab indent lists. Shift + Enter adds a line. Enter
-            in code keeps the newline.
-          </p>
-        </Modal>
-      )}
-      {modal === "icon" && note && (
-        <Modal title="Page icon" close={() => setModal("")}>
-          {["📚", "🧠", "💡", "🔬", "🧮", "⚙️", "📝", "📐", "🎯", "🌱", ""].map(
-            (x) => (
+            <p>
+              Tab and Shift + Tab indent lists. Shift + Enter adds a line. Enter
+              in code keeps the newline.
+            </p>
+          </Modal>
+        )}
+        {modal === "icon" && note && (
+          <Modal title="Page icon" close={() => setModal("")}>
+            {[
+              "📚",
+              "🧠",
+              "💡",
+              "🔬",
+              "🧮",
+              "⚙️",
+              "📝",
+              "📐",
+              "🎯",
+              "🌱",
+              "",
+            ].map((x) => (
               <button
                 key={x}
                 onClick={() => {
@@ -628,51 +972,58 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
               >
                 {x || "Remove"}
               </button>
-            ),
-          )}
-          <input
-            aria-label="Custom emoji"
-            maxLength={12}
-            value={note.icon}
-            onChange={(e) => patch({ icon: e.target.value })}
-          />
-        </Modal>
-      )}
-      {modal === "copy" && note && (
-        <Modal title="Select and copy Markdown" close={() => setModal("")}>
-          <textarea
-            rows={8}
-            readOnly
-            value={markdown(note)}
-            onFocus={(e) => e.target.select()}
-          />
-        </Modal>
-      )}
-      {modal === "delete" && note && (
-        <Modal title="Delete this page?" close={() => setModal("")}>
-          <p>
-            {label(note)} will move to Trash. Subpages will move to the top of
-            the subject.
-          </p>
-          <button
-            disabled={w.busy}
-            className="nb-danger"
-            onClick={async () => {
-              if (await w.organize(note, "delete")) selectSubject(sid);
-            }}
-          >
-            Delete page
-          </button>
-          <button onClick={() => setModal("")}>Cancel</button>
-          {w.error && <p role="alert">{w.error}</p>}
-        </Modal>
-      )}
-    </div>
+            ))}
+            <input
+              aria-label="Custom emoji"
+              maxLength={12}
+              value={note.icon}
+              onChange={(e) => patch({ icon: e.target.value })}
+            />
+          </Modal>
+        )}
+        {modal === "copy" && note && (
+          <Modal title="Select and copy Markdown" close={() => setModal("")}>
+            <textarea
+              rows={8}
+              readOnly
+              value={markdown(note)}
+              onFocus={(e) => e.target.select()}
+            />
+          </Modal>
+        )}
+        {modal === "delete" && note && (
+          <Modal title="Delete this page?" close={() => setModal("")}>
+            <p>
+              {label(note)} will move to Trash. Subpages will move to the top of
+              the subject.
+            </p>
+            <button
+              disabled={w.busy}
+              className="nb-danger"
+              onClick={async () => {
+                if (await w.organize(note, "delete")) selectSubject(sid);
+              }}
+            >
+              Delete page
+            </button>
+            <button onClick={() => setModal("")}>Cancel</button>
+            {w.error && <p role="alert">{w.error}</p>}
+          </Modal>
+        )}
+      </div>
+    </RowActions.Provider>
   );
 }
 
-export default function NotesSection({ page }: { page: string | null }) {
-  const w = useNotes(page === null);
+export default function NotesSection({
+  page,
+  idle,
+}: {
+  page: string | null;
+  idle: boolean;
+}) {
+  const w = useNotes(page === null, idle);
+  if (idle) return null;
   if (page !== null && typeof document !== "undefined")
     return createPortal(<WorkspaceView w={w} id={page} />, document.body);
   return (

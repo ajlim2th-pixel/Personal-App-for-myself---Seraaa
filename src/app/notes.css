@@ -398,7 +398,8 @@ body:has(.nb-screen) {
   max-height: clamp(88px, calc(var(--height) - 290px), 320px);
   z-index: 10;
 }
-.nb-screen [role="option"] {
+.nb-screen [role="option"],
+.nb-screen .note-result {
   width: 100%;
   display: flex;
   align-items: center;
@@ -550,22 +551,13 @@ body:has(.nb-screen) {
   font-size: 17px;
   margin-bottom: 12px;
 }
-.nb-recent button {
+.nb-recent .note-face > button.nb-between,
+.nb-recent > button {
   width: 100%;
   border-top: 1px solid var(--line);
   border-radius: 0;
   gap: 12px;
   padding: 12px 4px;
-}
-.nb-recent button > span:first-child {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: #10b98118;
-  color: var(--mint);
-  font-size: 18px;
 }
 .nb-recent small,
 .nb-recent p {
@@ -592,4 +584,72 @@ body:has(.nb-screen) {
 .nb-screen .nb-scroll:has(.nb-menu) {
   scroll-padding-bottom: min(435px, 55dvh);
   padding-bottom: min(435px, 55dvh);
+}
+
+.nb-screen .nb-row button.note-sync,
+.nb-screen .note-storage button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--berry, var(--mint));
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  font-size: 13px;
+  text-align: left;
+}
+.nb-row .nb-modal:has(.note-storage) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.note-storage {
+  line-height: 1.55;
+}
+.note-storage p svg {
+  display: inline-block;
+  vertical-align: text-bottom;
+}
+.note-storage button {
+  border: 1px solid var(--line);
+}
+.note-storage small {
+  display: block;
+  margin-block: 8px;
+}
+.nb-screen .nb-row .note-storage button {
+  white-space: normal;
+  max-width: 100%;
+}
+
+.nb-screen .note-recovered {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  position: absolute;
+  z-index: 45;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  width: min(440px, 94%);
+  background: var(--paper, #0a251b);
+  border: 1px solid var(--line);
+  color: var(--ink, #ebfff6);
+  border-radius: 16px;
+  padding: 12px 14px 4px;
+  box-shadow: 0 8px 30px #0003;
+}
+.nb-screen .note-recovered span {
+  width: 100%;
+}
+.nb-screen .note-recovered button {
+  color: var(--berry, #83f5bd);
+  min-height: 44px;
+}
+.nb-screen .note-recovered button:last-child {
+  margin-left: auto;
+}
+@media print {
+  .note-recovered {
+    display: none !important;
+  }
 }

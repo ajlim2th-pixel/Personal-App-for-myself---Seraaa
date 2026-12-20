@@ -1,5 +1,6 @@
 "use client";
 
+import NoteRow from "./NoteRow";
 import { useKitty } from "./KittyTheme";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Workspace } from "@/hooks/useNotes";
@@ -72,27 +73,26 @@ export default function NotesSidebar({
   const pinned = w.notes.filter((n) => n.isPinned);
   function line(n: Note, child = false) {
     return (
-      <div
-        key={n.id}
-        className="nb-between"
-        style={{ paddingLeft: child ? 26 : 10 }}
-      >
-        <button
-          className="nb-name"
-          aria-current={n.id === selected ? "page" : undefined}
-          onClick={() => open(n.id)}
-        >
-          {n.icon || "▤"} {n.title || "Untitled"}
-        </button>
-        {!child && (
+      <NoteRow note={n} key={n.id}>
+        <div className="nb-between" style={{ paddingLeft: child ? 26 : 10 }}>
           <button
-            aria-label={"Add subpage to " + n.title}
-            onClick={() => create(n.subjectId, n.id)}
+            className="nb-name"
+            aria-current={n.id === selected ? "page" : undefined}
+            onClick={() => open(n.id)}
           >
-            ＋
+            {n.icon || "▤"} {n.title || "Untitled"}
           </button>
-        )}
-      </div>
+          {!child && (
+            <button
+              data-add-page=""
+              aria-label={"Add subpage to " + n.title}
+              onClick={() => create(n.subjectId, n.id)}
+            >
+              ＋
+            </button>
+          )}
+        </div>
+      </NoteRow>
     );
   }
   function nameForm(s?: Subject) {
@@ -161,9 +161,11 @@ export default function NotesSidebar({
         <>
           <h3>Favorites</h3>
           {pinned.map((n) => (
-            <button key={n.id} className="nb-name" onClick={() => open(n.id)}>
-              {kitty ? "♥" : "★"} {n.title || "Untitled"}
-            </button>
+            <NoteRow key={n.id} note={n}>
+              <button className="nb-name" onClick={() => open(n.id)}>
+                {kitty ? "♥" : "★"} {n.title || "Untitled"}
+              </button>
+            </NoteRow>
           ))}
         </>
       )}

@@ -2,7 +2,15 @@
 
 This tracks the 50 recommendations against the local app. Sections list the implemented behavior and any remaining scope. Data stays under the signed-in user's path. No public note access or changes to security rules are required.
 
+## Offline Notes
+
+- Open Notes on each personal device once while connected. Tap the sync status for the number of local documents, site storage use, and a persistent storage request where supported. The browser can still evict data. Back up important notes before clearing storage.
+- Drafts are scoped to the signed-in UID. Local edits are queued and replayed when the app is open and connected, including from other dashboard sections. If a newer change or deletion is detected, look under Recovered for the local version. The app cannot guarantee uploads while closed.
+- Sign in again online when required. Keep shared-device tabs open until edits have synced. External files, remote links, cloud AI, account management and destructive note actions require connectivity.
+
 ## Deployment notes
+
+- Use `npm run build` to generate `public/offline-build.js` from the production chunks after Next compiles. The service worker installs a release only after caching its anonymous HTML, JS, CSS, fonts and icons. It never caches authenticated pages, API calls or note content.
 
 - Use a single rollout. Reload open tabs after deployment. Older apps that still issue unchecked saves cannot participate in conflict detection.
 - On first connection, Notes builds a compact index for legacy pages. Each legacy page can require a read and an index write in addition to normal loading. Each new save reads the current version and writes the note and index together. Automatic history adds a write at most once every five minutes per actively edited page. Consider measuring project usage before a larger rollout.
@@ -17,7 +25,7 @@ This tracks the 50 recommendations against the local app. Sections list the impl
 | A01 | Transactions check base revisions. Stale edits become recovered pages. Tools → Compare & split can append the other version. | Manual merge. No live coediting. |
 | A02 | Trash, immediate Undo, restore as copy, eight rotating automatic checkpoints and named revisions | Trash lasts until manually removed. Removing a trash copy does not purge version subcollections. |
 | A03 | Page-specific sync states, retry, pending count, last sync, raw JSON rescue | Test blocked storage and exhausted quotas on Safari. |
-| A04 | Locked offline startup with a session scratchpad, reconnect, import and clear | The app shell and prior session must be available. |
+| A04 | Offline startup on personal devices with a signed-in session. A locked session still has a scratchpad. | Open Notes online in the same installed app and wait for Offline ready. A member needs a current Firebase token and an approved cached membership to reopen offline. |
 | A05 | Full notes, Questions only and Current view across Word, Markdown and print with text preview | Physical print layout varies by browser. Only collapsible answers are filtered. |
 | A06 | Markdown ZIP includes PNG, JPEG and WebP data images as relative files | External images depend on their host. |
 | A07 | Searchable slash picker, arrow keys, Enter, Escape and touch Insert | |
@@ -26,7 +34,7 @@ This tracks the 50 recommendations against the local app. Sections list the impl
 | A10 | Schema version, invalid document boundary, download and version rescue | Recovery depends on the integrity of the saved source. |
 | A11 | Subject tap filters pages. Chevron folds independently. | |
 | A12 | Blank pages stay local until edited. Desktop title focus and first-line label fallback | No automatic naming of saved pages. |
-| A13 | Mobile titles, date, draft state, recent, pinned, offline, recovered, sort and Trash | Offline filter lists unsynced drafts. |
+| A13 | Mobile titles, date, draft state, recent, pinned, offline, recovered, sort and Trash | Offline lists locally available documents. Pending lists unsynced drafts. Movement and deletion require a connection. |
 | A14 | Compact mobile actions, More and selection actions | Advanced formatting uses the expanded toolbar. |
 | A15 | Scrollable tables, stacked rows, wide view and larger task targets | Wide view remains inside the document. |
 | A16 | Search text, tags and switcher snippets. Global search excludes raw JSON. | Exact paragraph jumps and all cross-library filters remain open. |
@@ -38,7 +46,7 @@ This tracks the 50 recommendations against the local app. Sections list the impl
 | A22 | Next class, due today, lecture capture, recent pages, quick notes and optional Wallet | No arbitrary dashboard rearrangement. |
 | A23 | Five labeled phone destinations with academic tabs and Wallet in More | Desktop links are preserved. |
 | A24 | Schedule or Calendar → Semester setup, sample and CSV preview | Simple comma-separated fields. No embedded commas. |
-| A25 | Shared device sign-in, pending draft warning, offline membership lock | Full local erasure and account-deletion workflows remain open. |
+| A25 | Shared devices use session-only sign-in and in-memory Firestore. Members on shared devices must reconnect to verify membership on startup. | Previously cached membership can be revoked remotely while a personal device is offline. The server rechecks access on reconnect. |
 | A26 | Focus outlines, reduced motion, live save text and larger controls | Screen reader and hardware keyboard verification remain open. |
 | A27 | View → Capture, Paper, Review and saved layout preference | |
 | A28 | Eight preset layouts and File → Save as template | |

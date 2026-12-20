@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Release-specific offline assets generated after Next builds
+/public/offline-build.js

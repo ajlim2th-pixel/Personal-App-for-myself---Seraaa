@@ -14,7 +14,22 @@ function load(file) {
   new Function("exports", "require", outputText)(exports, require);
   return exports;
 }
-const { saveDecision, revision } = load("noteSync");
+const { saveDecision, revision, newerDraft, retryDelay } = load("noteSync");
+test("retry temporary outages with capped backoff, stop on access or validation errors", () => {
+  assert.equal(retryDelay("unavailable", 0), 2000);
+  assert.equal(retryDelay("aborted", 2), 8000);
+  assert.equal(retryDelay("deadline-exceeded", 50), 60000);
+  assert.equal(retryDelay("permission-denied", 0), null);
+  assert.equal(retryDelay("invalid-argument", 0), null);
+});
+test("reopening picks the latest draft without rolling back a new base revision", () => {
+  const local = { updatedAt: 3, revision: "ack" };
+  const older = { updatedAt: 1, revision: "old" };
+  assert.equal(newerDraft(undefined, older), older);
+  assert.equal(newerDraft(older, local), local);
+  assert.equal(newerDraft(local, older), local);
+  assert.equal(newerDraft(local, { ...older, updatedAt: 3 }), local);
+});
 test("offline phone cannot overwrite laptop submission", () => {
   const base = revision({ updatedAt: 1 });
   assert.equal(saveDecision({ updatedAt: 1 }, base, "laptop"), "save");
