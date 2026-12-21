@@ -1,16 +1,53 @@
 @import "tailwindcss";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/plus-jakarta-sans";
 
 @theme {
-  --color-obsidian: #030b08;
-  --color-mint: #00f59b;
-  --font-sans: Inter, "Segoe UI", Arial, sans-serif;
+  --color-obsidian: #071413;
+  --color-mint: #79f3ca;
+  --font-sans: "DM Sans Variable", "Segoe UI", Arial, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", var(--font-sans);
   --font-mono: "IBM Plex Mono", Consolas, monospace;
 }
 
 :root {
   color-scheme: dark;
-  background: #030b08;
-  color: #edfff7;
+  --cc-base: #071413;
+  --cc-surface: #0e2220;
+  --cc-lift: #16312c;
+  --cc-accent: #79f3ca;
+  --cc-glow: #155e49;
+  --cc-ink: #f0faf8;
+  --cc-muted: #a4bfb9;
+  --cc-rule: color-mix(in srgb, var(--cc-accent) 16%, transparent);
+  --cc-wash: color-mix(in srgb, var(--cc-accent) 9%, transparent);
+  --cc-light: color-mix(in srgb, var(--cc-accent) 42%, white);
+  --cc-sky: radial-gradient(ellipse at 6% -10%, color-mix(in srgb, var(--cc-glow) 56%, transparent), transparent 49%),
+    radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--cc-glow) 24%, transparent), transparent 55%),
+    var(--cc-base);
+  background: var(--cc-base);
+  color: var(--cc-ink);
+  accent-color: var(--cc-accent);
+}
+
+:root:has(.shell[data-theme="Ocean"]) {
+  --cc-base: #07131f;
+  --cc-surface: #0f2234;
+  --cc-lift: #172f46;
+  --cc-accent: #87d9ff;
+  --cc-glow: #15557b;
+  --cc-muted: #a9bed3;
+  --cc-ink: #eef8ff;
+}
+
+:root:has(.shell[data-theme="Lavender"]) {
+  --cc-base: #130f20;
+  --cc-surface: #211b32;
+  --cc-lift: #322744;
+  --cc-accent: #d7bdff;
+  --cc-glow: #533a78;
+  --cc-muted: #c3b7d6;
+  --cc-ink: #fbf6ff;
 }
 
 body {
@@ -25,19 +62,12 @@ body::before {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background:
-    linear-gradient(132deg, transparent 5%, #00f59b0c 12%, transparent 17%)
-      top left / 72% 85% no-repeat,
-    linear-gradient(132deg, transparent 54%, #10b98110 63%, transparent 69%)
-      bottom right / 65% 85% no-repeat,
-    radial-gradient(ellipse at 0% 0%, #0a3528 0, transparent 45%),
-    radial-gradient(ellipse at 100% 100%, #08251b 0, transparent 44%),
-    #030b08;
+  background: var(--cc-sky);
 }
 
 ::selection {
   color: #02140c;
-  background: #80ffd0;
+  background: var(--cc-accent);
 }
 
 button,
@@ -50,7 +80,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid #80ffd0;
+  outline: 2px solid var(--cc-accent);
   outline-offset: 4px;
 }
 
@@ -132,10 +162,11 @@ button {
 
 .view-title {
   margin: 0;
-  font-size: clamp(2.75rem, 7vw, 5.4rem);
-  font-weight: 520;
-  line-height: 1.03;
-  letter-spacing: -0.075em;
+  font-family: var(--font-display);
+  font-size: clamp(2.35rem, 4.8vw, 3.75rem);
+  font-weight: 720;
+  line-height: 1.12;
+  letter-spacing: -0.042em;
 }
 
 .bento-grid {
@@ -145,13 +176,15 @@ button {
 }
 
 .glass-card {
-  @apply relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-[#091914]/80 backdrop-blur-md;
+  @apply relative overflow-hidden rounded-2xl border backdrop-blur-md;
+  border-color: var(--cc-rule);
+  background: color-mix(in srgb, var(--cc-surface) 93%, transparent);
   display: flex;
   flex-direction: column;
   gap: 1.4rem;
   min-width: 0;
-  padding: clamp(1.15rem, 2.6vw, 2rem);
-  box-shadow: inset 0 0 48px #0d462514, 0 14px 40px #0002;
+  padding: clamp(1.125rem, 2.2vw, 1.625rem);
+  box-shadow: inset 0 1px #ffffff06, 0 10px 32px #0002;
 }
 
 .glass-card::before {
@@ -160,7 +193,7 @@ button {
   inset: 0 12% auto 5%;
   height: 1px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, #8effccaa 32%, transparent);
+  background: linear-gradient(90deg, transparent, var(--cc-rule) 32%, transparent);
 }
 
 .card-head {
@@ -175,18 +208,18 @@ button {
   height: 2.6rem;
   flex: none;
   place-items: center;
-  border: 1px solid #68f6b62b;
+  border: 1px solid color-mix(in srgb, currentColor 17%, transparent);
   border-radius: 0.8rem;
-  background: #113326;
-  color: #81efb9;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: var(--cc-accent);
 }
 
 .metric-label {
-  font-family: var(--font-mono);
-  font-size: 0.69rem;
-  letter-spacing: 0.1em;
+  font-size: 0.71875rem;
+  font-weight: 680;
+  letter-spacing: 0.085em;
   text-transform: uppercase;
-  color: #a3c4b3;
+  color: var(--cc-muted);
 }
 
 .metric-value {
@@ -195,7 +228,7 @@ button {
   font-size: clamp(2rem, 5vw, 3.3rem);
   font-weight: 400;
   line-height: 1;
-  color: #caffdf;
+  color: var(--cc-light);
 }
 
 .empty-note {
@@ -326,4 +359,93 @@ button {
     animation-duration: 0s !important;
     transition-duration: 0s !important;
   }
+}
+/* Shared identity for the signed-out and signed-in screens. */
+.account-bar {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline: auto;
+  width: min(1120px, 100% - 3rem);
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--cc-rule);
+  font-size: 0.875rem;
+}
+.app-wordmark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0.625rem;
+  margin-right: auto;
+  font: 730 1.125rem/1.2 var(--font-display);
+  letter-spacing: -0.027em;
+  color: var(--cc-ink);
+}
+.app-wordmark img {
+  border-radius: 28%;
+  outline: 1px solid var(--cc-rule);
+  outline-offset: -1px;
+}
+[data-kitty] .app-wordmark img { filter: hue-rotate(184deg) saturate(0.75); }
+:root:has(.shell[data-theme="Ocean"]) .app-wordmark img { filter: hue-rotate(38deg); }
+:root:has(.shell[data-theme="Lavender"]) .app-wordmark img { filter: hue-rotate(109deg); }
+.account-identity {
+  margin-inline: 0.25rem 0.5rem;
+  color: var(--cc-muted);
+}
+.account-bar button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  gap: 0.45rem;
+  padding: 0.5rem 0.875rem;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  color: var(--cc-ink);
+  background: var(--cc-wash);
+  border: 1px solid var(--cc-rule);
+  border-radius: 12px;
+}
+.account-bar button:hover { background: var(--cc-lift); }
+.account-bar button:disabled { opacity: 0.5; }
+.login-card h1 {
+  font-family: var(--font-display);
+  font-weight: 730;
+  letter-spacing: -0.045em;
+}
+.login-card input:not([type="checkbox"]) {
+  font-size: 1rem;
+  background: var(--cc-base);
+  border-color: var(--cc-rule);
+}
+.login-card form { border-color: var(--cc-rule); }
+.login-card button[type="submit"] {
+  background: var(--cc-accent);
+  color: var(--cc-base);
+}
+.login-card button[type="submit"]:hover { background: var(--cc-light); }
+.shared-device {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  color: var(--cc-muted);
+  font-size: 0.8125rem;
+}
+.shared-device input { margin-top: 0.15rem; width: 18px; height: 18px; flex: none; }
+.shared-device strong { display: block; color: var(--cc-ink); font-size: 0.875rem; }
+@media (max-width: 760px), (max-height: 500px) and (max-width: 1000px) {
+  .account-bar { width: calc(100% - 24px); padding-block: 0.5rem; gap: 0.25rem; }
+  .account-bar .app-wordmark { font-size: 1rem; gap: 0.45rem; }
+  .account-bar .app-wordmark img { width: 32px; height: 32px; }
+  .account-bar button { padding: 0; }
+  .account-bar button span { display: none; }
+  .account-identity { font-size: 0.8125rem; }
+}
+@media (max-width: 359px) {
+  .account-identity { display: none; }
 }

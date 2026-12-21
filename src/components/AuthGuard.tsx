@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+import { LogOut, UsersRound } from "lucide-react";
 import { loadDrafts } from "@/lib/noteDrafts";
 import { KittyAccount } from "./KittyTheme";
 
@@ -27,6 +29,22 @@ import {
 
 import { doc, onSnapshot } from "firebase/firestore";
 import MembersPanel from "./MembersPanel";
+
+function Wordmark() {
+  return (
+    <span className="app-wordmark">
+      <Image
+        src="/icons/command-center.svg"
+        alt=""
+        width={36}
+        height={36}
+        unoptimized
+      />
+      Command Center
+    </span>
+  );
+}
+
 type Session =
   | { status: "loading" }
   | { status: "signed-out" }
@@ -246,16 +264,18 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
         {accounts && session.user.uid === configuredOwner() && (
           <MembersPanel close={() => manage(false)} />
         )}
-        <div className="relative z-10 mx-auto flex max-w-[1120px] items-center justify-end gap-3 px-4 pt-3 text-xs text-emerald-100/80">
-          <span className="truncate">
+        <div className="account-bar">
+          <Wordmark />
+          <span className="account-identity truncate">
             {session.user.displayName || session.user.email}
           </span>
           {session.user.uid === configuredOwner() && (
             <button
-              className="min-h-11 shrink-0 rounded-xl border border-emerald-400/25 bg-[#091914] px-3 text-emerald-200"
+              aria-label="Accounts"
+              title="Accounts"
               onClick={() => manage(true)}
             >
-              Accounts
+              <UsersRound size={17} aria-hidden /> <span>Accounts</span>
             </button>
           )}
           <button
@@ -289,9 +309,10 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
                 location.reload();
               })
             }
-            className="min-h-11 shrink-0 rounded-lg border border-emerald-400/25 bg-[#091914] px-3 py-2 hover:border-emerald-300/60 disabled:opacity-50"
+            aria-label="Sign out"
+            title="Sign out"
           >
-            Sign out
+            <LogOut size={17} aria-hidden /> <span>Sign out</span>
           </button>
         </div>
         {message && (
@@ -311,13 +332,13 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
     <main className="relative z-10 grid min-h-svh place-items-center px-5 py-12">
       <section
         aria-labelledby="login-heading"
-        className="glass-card w-full max-w-md"
+        className="glass-card login-card w-full max-w-md"
       >
         <div>
-          <p className="metric-label">Command Center</p>
+          <Wordmark />
           <h1
             id="login-heading"
-            className="mt-3 text-4xl font-semibold tracking-tight"
+            className="mt-6 text-4xl font-semibold tracking-tight"
           >
             {session.status === "signed-out" ? "Sign in" : "Your workspace"}
           </h1>
@@ -363,15 +384,6 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
               onSubmit={submitEmail}
               className="grid gap-4 border-t border-emerald-300/15 pt-5"
             >
-              <label>
-                <input
-                  type="checkbox"
-                  checked={shared}
-                  onChange={(e) => share(e.target.checked)}
-                />{" "}
-                Shared device · session sign-in, in-memory Firestore. Sync
-                drafts before closing this tab.
-              </label>
               <label className="grid gap-2 text-sm">
                 Email address
                 <input
@@ -396,6 +408,18 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                 />
+              </label>
+
+              <label className="shared-device">
+                <input
+                  type="checkbox"
+                  checked={shared}
+                  onChange={(e) => share(e.target.checked)}
+                />
+                <span>
+                  <strong>Shared device</strong>
+                  Keep data in memory for this session. Sync drafts before closing this tab.
+                </span>
               </label>
 
               <button

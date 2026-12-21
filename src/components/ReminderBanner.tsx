@@ -1,5 +1,6 @@
 "use client";
 
+import { Bell } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRecords } from "@/hooks/useRecords";
 import type { Plan } from "@/lib/budget";
@@ -337,17 +338,7 @@ export default function ReminderBanner({
         onClick={() => setOpen(!open)}
         className="relative grid size-11 place-items-center rounded-full border border-emerald-500/25 bg-[#0D231C]"
       >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          aria-hidden="true"
-        >
-          <path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zM10 20a2 2 0 0 0 4 0" />
-        </svg>
+        <Bell size={19} strokeWidth={1.85} aria-hidden />
         <span className="absolute -top-1 -right-1 rounded-full bg-[#00F59B] px-1.5 text-[10px] font-bold text-emerald-950">
           {count}
         </span>

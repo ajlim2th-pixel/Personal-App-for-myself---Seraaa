@@ -11,19 +11,19 @@
   padding: 0.5rem 0.8rem;
   font-size: 0.85rem;
   font-weight: 600;
-  border: 1px solid #78ffc437;
+  border: 1px solid var(--cc-rule);
   border-radius: 12px;
-  color: #c1efda;
+  color: var(--cc-light);
 }
 .focus-workspace .outline-btn:is(:hover, [aria-pressed="true"]) {
-  background: #153e30;
-  color: #9ff8c9;
+  background: var(--cc-lift);
+  color: var(--cc-accent);
 }
 .focus-workspace button:disabled {
   cursor: default;
 }
 .focus-workspace :is(a, button, input, select):focus-visible {
-  outline: 2px solid #92f8bf;
+  outline: 2px solid var(--cc-accent);
   outline-offset: 2px;
 }
 .focus-workspace input[type="time"] {
@@ -34,7 +34,7 @@
 }
 .focus-timer {
   background:
-    radial-gradient(circle at 50% 30%, #12452f75, transparent 44%), #091914e6;
+    radial-gradient(circle at 50% 30%, var(--cc-wash), transparent 50%), var(--cc-surface);
 }
 .focus-stage {
   position: relative;
@@ -66,7 +66,7 @@
   font-weight: 580;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
-  color: #dcffee;
+  color: var(--cc-light);
 }
 .focus-zen[open] {
   position: fixed;
@@ -75,8 +75,8 @@
   height: 100dvh;
   max-width: none;
   max-height: none;
-  background: radial-gradient(ellipse at center, #103a29, #03110c 70%);
-  color: #eafff4;
+  background: radial-gradient(ellipse at center, var(--cc-lift), var(--cc-base) 70%);
+  color: var(--cc-ink);
   padding: max(22px, env(safe-area-inset-top)) 16px
     max(22px, env(safe-area-inset-bottom));
   overflow: auto;
@@ -161,7 +161,7 @@ body:has(.focus-zen[open]) {
   text-align: center;
   justify-items: center;
   gap: 7px;
-  color: #bbdacb;
+  color: var(--cc-muted);
   font-size: 0.75rem;
 }
 .study-bars > div > div {
@@ -176,7 +176,7 @@ body:has(.focus-zen[open]) {
 .study-bars i {
   display: block;
   width: 100%;
-  background: linear-gradient(#8df8bf, #199667);
+  background: linear-gradient(var(--cc-accent), var(--cc-glow));
   border-radius: 7px;
 }
 .habit-donut {
@@ -192,7 +192,7 @@ body:has(.focus-zen[open]) {
   place-items: center;
   width: 60px;
   aspect-ratio: 1;
-  background: #0d2019;
+  background: var(--cc-surface);
   border-radius: 50%;
 }
 .habit-check {
@@ -200,13 +200,13 @@ body:has(.focus-zen[open]) {
   height: 28px;
   flex: none;
   border-radius: 10px;
-  border: 1px solid #77edb772;
+  border: 1px solid var(--cc-rule);
   display: grid;
   place-items: center;
 }
 [aria-pressed="true"] .habit-check {
-  background: #8affc2;
-  color: #032717;
+  background: var(--cc-accent);
+  color: var(--cc-base);
   font-weight: 700;
 }
 .habit-map {

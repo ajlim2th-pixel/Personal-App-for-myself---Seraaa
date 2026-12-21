@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import ActivityDialog, { accents, categoryOf, circle } from "@/components/ActivityDialog";
 import ReminderBanner from "@/components/ReminderBanner";
@@ -121,12 +122,12 @@ export default function CalendarSection({ planner }: { planner: Planner }) {
     <section className="pointer-events-auto col-span-full min-w-0">
       <header className="relative z-20 mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Agenda &amp; Calendar</h1>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Agenda &amp; Calendar</h1>
           <p className="mt-1 text-sm text-emerald-100/70">Here's what's on your agenda today.</p>
         </div>
         <div className="flex min-w-0 flex-1 items-center justify-end gap-3 sm:flex-none">
           <input type="search" aria-label="Search activities and outputs" value={search}
-            placeholder="Search for some activities..."
+            placeholder="Search calendar"
             onChange={(event) => setSearch(event.target.value)}
             className="min-w-0 flex-1 rounded-full border border-emerald-500/25 bg-[#0D231C] px-4 py-3 text-sm sm:w-64" />
           <ReminderBanner planner={planner} bell onSelect={jump} />
@@ -162,9 +163,9 @@ export default function CalendarSection({ planner }: { planner: Planner }) {
             </div>
             <div className="flex items-center gap-2">
               <button type="button" className={circle} aria-label="Previous month"
-                onClick={() => setSelected(monthDate(year, month - 1, dayNumber))}>‹</button>
+                onClick={() => setSelected(monthDate(year, month - 1, dayNumber))}><ChevronLeft size={18} aria-hidden /></button>
               <button type="button" className={circle} aria-label="Next month"
-                onClick={() => setSelected(monthDate(year, month + 1, dayNumber))}>›</button>
+                onClick={() => setSelected(monthDate(year, month + 1, dayNumber))}><ChevronRight size={18} aria-hidden /></button>
               <button type="button" onClick={() => setEditor({ date: selected })}
                 className="rounded-full bg-[#89f7be] px-3 py-2 text-sm font-semibold text-[#072519]">
                 + New Activity
@@ -229,15 +230,12 @@ export default function CalendarSection({ planner }: { planner: Planner }) {
             <div className="flex gap-1">
               <button type="button" title="Jump to Today" aria-label="Jump to Today" className={circle}
                 onClick={() => setSelected(planner.today)}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                  <rect x="3" y="5" width="18" height="16" rx="3" />
-                  <path d="M7 2v6m10-6v6M3 11h18m-13 5h4" />
-                </svg>
+                <CalendarDays size={18} aria-hidden />
               </button>
               <button type="button" aria-label="Previous day" className={circle}
-                onClick={() => setSelected(moveDay(selected, -1))}>‹</button>
+                onClick={() => setSelected(moveDay(selected, -1))}><ChevronLeft size={18} aria-hidden /></button>
               <button type="button" aria-label="Next day" className={circle}
-                onClick={() => setSelected(moveDay(selected, 1))}>›</button>
+                onClick={() => setSelected(moveDay(selected, 1))}><ChevronRight size={18} aria-hidden /></button>
             </div>
           </header>
 

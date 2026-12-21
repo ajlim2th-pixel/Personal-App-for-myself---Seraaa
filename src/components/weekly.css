@@ -30,7 +30,7 @@
   gap: 14px;
 }
 .weekly .week-overview {
-  background: linear-gradient(120deg, #10443188, transparent), #071812eb;
+  background: linear-gradient(120deg, var(--cc-wash), transparent), var(--cc-surface);
 }
 .week-stats,
 .week-split,
@@ -42,7 +42,7 @@
 .week-stats b,
 .weekly strong {
   display: block;
-  color: var(--accent, #a6f9cf);
+  color: var(--cc-accent);
   font-size: clamp(21px, 2vw, 30px);
   font-weight: 650;
   letter-spacing: -0.04em;
@@ -50,14 +50,14 @@
 }
 .weekly small {
   font-size: 12px;
-  color: #bad9cb;
+  color: var(--cc-muted);
 }
 .week-split {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
 }
 .week-line {
-  border-top: 1px solid #81ebbb24;
+  border-top: 1px solid var(--cc-rule);
   padding-top: 12px;
 }
 .week-line span {
@@ -85,7 +85,7 @@
 }
 .week-chart span {
   width: 100%;
-  background: linear-gradient(var(--accent, #99ffcb), #199667);
+  background: linear-gradient(var(--cc-accent), var(--cc-glow));
   border-radius: 6px;
 }
 @media (max-width: 760px) {
@@ -123,7 +123,7 @@
   border: none;
   appearance: none;
   background: #ffffff12;
-  accent-color: var(--accent, #88efbe);
+  accent-color: var(--cc-accent);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -131,15 +131,15 @@
   background: transparent;
 }
 .weekly progress::-webkit-progress-value {
-  background: var(--accent, #88efbe);
+  background: var(--cc-accent);
   border-radius: 6px;
 }
 .weekly progress::-moz-progress-bar {
-  background: var(--accent, #88efbe);
+  background: var(--cc-accent);
 }
 .week-details {
   font-size: 13px;
-  color: #bad9cb;
+  color: var(--cc-muted);
 }
 .week-details summary {
   padding: 10px 0;

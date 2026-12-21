@@ -177,7 +177,7 @@ export function KittyTheme({
     const colors = metas.map((m) => m.content);
     root.dataset.kitty = dark ? "dark" : "light";
     metas.forEach((m) => {
-      m.content = dark ? "#1A1217" : "#FFF5F8";
+      m.content = dark ? "#1B131D" : "#FFF5F8";
     });
     return () => {
       delete root.dataset.kitty;

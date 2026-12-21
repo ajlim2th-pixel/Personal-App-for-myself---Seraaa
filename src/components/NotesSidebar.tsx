@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelLeftClose, Search } from "lucide-react";
 import NoteRow from "./NoteRow";
 import { useKitty } from "./KittyTheme";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -150,11 +151,11 @@ export default function NotesSidebar({
   return (
     <aside className="nb-side" aria-label="Notes sidebar">
       <div className="nb-between">
-        <button className="nb-name" onClick={search}>
-          ⌕ Search pages　⌘ K
+        <button className="nb-name library-search" onClick={search}>
+          <Search size={16} aria-hidden /> Search pages <kbd>⌘ K</kbd>
         </button>
         <button onClick={close} aria-label="Collapse sidebar">
-          «
+          <PanelLeftClose size={17} aria-hidden />
         </button>
       </div>
       {pinned.length > 0 && (

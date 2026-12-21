@@ -813,7 +813,7 @@
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1040px) {
   .root {
     right: max(
       12px,
@@ -822,7 +822,7 @@
 
     bottom:
       calc(
-        76px +
+        86px +
         env(safe-area-inset-bottom)
       );
 

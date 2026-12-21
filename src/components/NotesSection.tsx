@@ -18,6 +18,11 @@ import NoteRow, { RowActions } from "./NoteRow";
 import "../app/noteRows.css";
 import {
   Search,
+  Keyboard,
+  PanelLeft,
+  Plus,
+  FileUp,
+  Folders,
   Copy,
   Pin,
   FolderInput,
@@ -641,7 +646,7 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
                       aria-expanded={side}
                       onClick={() => show(!side)}
                     >
-                      ☰
+                      <PanelLeft size={18} aria-hidden />
                     </button>
                     <button
                       className="nb-name"
@@ -659,7 +664,7 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
                       aria-label="Keyboard shortcuts"
                       onClick={() => setModal("help")}
                     >
-                      ⌘/
+                      <Keyboard size={19} aria-hidden />
                     </button>
                   </div>
                 )}
@@ -686,22 +691,27 @@ function WorkspaceView({ w, id }: { w: Workspace; id: string }) {
                   )}
                   {!selection && (
                     <>
-                      <div className="nb-row">
+                      <div className="nb-row library-actions">
                         <button disabled={!w.ready} onClick={() => create()}>
-                          + New note {landing ? "" : "in " + subject?.name}
+                          <Plus size={17} aria-hidden />
+                          <span>New note {landing ? "" : "in " + subject?.name}</span>
                         </button>
                         <button onClick={() => setModal("templates")}>
-                          New paper & import
+                          <FileUp size={16} aria-hidden /> New paper & import
                         </button>
-                        <button onClick={() => show(true)}>Subjects</button>
-                        <button onClick={() => setModal("trash")}>Trash</button>
+                        <button onClick={() => show(true)}>
+                          <Folders size={16} aria-hidden /> Subjects
+                        </button>
+                        <button onClick={() => setModal("trash")}>
+                          <Trash2 size={16} aria-hidden /> Trash
+                        </button>
                       </div>
                       {!landing && (
                         <button onClick={() => selectSubject("")}>
                           All notes
                         </button>
                       )}
-                      <div className="nb-row">
+                      <div className="nb-row library-filters">
                         <select
                           aria-label="Show notes"
                           value={filter}

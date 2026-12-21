@@ -1,0 +1,259 @@
+/* Keep dashboard typography out of editable paper and print styles. */
+@media screen {
+  .shell { padding-top: clamp(12px, 1.6vw, 22px); }
+  .dashboard-heading { gap: 12px; }
+  .dashboard-heading > :first-child { min-width: 0; }
+  .dashboard-heading > :last-child { flex: none; }
+  .dashboard-heading .dashboard-date {
+    margin-top: 0.5rem;
+    font-size: 0.91rem;
+    font-weight: 490;
+    color: var(--cc-muted);
+    overflow-wrap: anywhere;
+  }
+  .dashboard-date span { color: var(--cc-accent); font-weight: 600; }
+  .dashboard-date span::after { content: " · "; margin-inline: 0.3em; color: var(--cc-muted); }
+  .shell :is(h1, h2, h3):not(.pd-body *, .paper-shell *) {
+    font-family: var(--font-display);
+  }
+  .shell :is(h2, h3):not(.pd-body *, .paper-shell *, .brief-label, .nb-side *) {
+    letter-spacing: -0.021em;
+    font-weight: 680;
+  }
+  .shell .tabular-nums, .class-time, .daily-brief time {
+    font-variant-numeric: tabular-nums;
+  }
+  [data-card="Calendar"] .card-icon { color: #92c7ff; }
+  [data-card="Schedule"] .card-icon { color: #ffcc89; }
+  [data-card="Outputs"] .card-icon { color: #cfb1ff; }
+  [data-card] li { border-color: var(--cc-rule); }
+  [data-card] li p, [data-card] dt { overflow-wrap: anywhere; }
+  [data-card] li p:first-child { letter-spacing: -0.012em; }
+  [data-card] li p.text-sm, [data-card] dt { color: var(--cc-muted); }
+  [data-card] dl > div { border-color: var(--cc-rule); }
+  [data-card] dd { letter-spacing: -0.02em; }
+  html:not([data-kitty]) [data-card="Expenses"] .text-4xl { color: var(--cc-light); letter-spacing: -0.032em; }
+
+  .glass-card.daily-brief {
+    display: grid;
+    grid-template-columns: 1.04fr 1fr;
+    gap: 1.75rem;
+    background: linear-gradient(112deg, var(--cc-wash), transparent 62%), var(--cc-surface);
+  }
+  .daily-brief .class-orbit {
+    position: absolute;
+    bottom: 0;
+    right: 51%;
+    width: min(32%, 380px);
+    color: var(--cc-accent);
+    pointer-events: none;
+    mask-image: linear-gradient(to top, #000 4%, transparent 82%);
+  }
+  [data-kitty] .class-orbit { display: none; }
+  .daily-brief section {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    min-width: 0;
+  }
+  .daily-brief section + section {
+    border-left: 1px solid var(--cc-rule);
+    padding-left: 1.75rem;
+  }
+  .daily-brief .brief-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    color: var(--cc-accent);
+    font: 720 0.735rem/1.4 var(--font-sans);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .brief-label span {
+    border-radius: 99px;
+    padding: 1px 7px;
+    background: var(--cc-wash);
+  }
+  .daily-brief section > h2:not(.brief-label) {
+    margin: 0 0 8px;
+    font-size: clamp(1.15rem, 2vw, 1.55rem);
+    line-height: 1.28;
+    text-wrap: balance;
+  }
+  .daily-brief ul {
+    display: grid;
+    gap: 7px;
+    padding-bottom: 16px;
+    width: 100%;
+  }
+  .daily-brief li {
+    display: grid;
+    grid-template-columns: 5.3rem 1fr;
+    font-size: 0.9375rem;
+    font-weight: 550;
+    line-height: 1.45;
+    align-items: baseline;
+  }
+  .daily-brief time { color: var(--cc-muted); font-size: 0.84rem; }
+  .class-time, .brief-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .class-time {
+    padding-bottom: 16px;
+    color: var(--cc-muted);
+    font-size: 0.9rem;
+  }
+  .class-time svg { flex: none; }
+  .brief-actions { flex-wrap: wrap; margin-top: auto; }
+  .student-card.daily-brief :is(button, a) {
+    gap: 7px;
+    margin: 0;
+    font-size: 0.86rem;
+    font-weight: 620;
+    border-radius: 11px;
+    border: 1px solid var(--cc-rule);
+    background: var(--cc-wash);
+    color: var(--cc-light);
+  }
+  .student-card.daily-brief button {
+    margin-top: auto;
+    background: var(--cc-accent);
+    color: var(--cc-base);
+  }
+  .daily-brief :is(button, a):hover { filter: brightness(1.13); }
+
+  /* Shared control palette, including Ocean and Lavender. */
+  html:not([data-kitty]) .student-card :is(input, textarea, select):not([type=checkbox], [type=radio], [type=range], [type=color]),
+  html:not([data-kitty]) .nb-row select {
+    background-color: var(--cc-base);
+    border-color: var(--cc-rule);
+    color: var(--cc-ink);
+  }
+  html:not([data-kitty]) .student-card:not(.daily-brief) :where(a, button, summary):not([class], [aria-pressed=true]) {
+    background: var(--cc-wash);
+    color: var(--cc-light);
+  }
+  html:not([data-kitty]) .nav-dock .nb-nav {
+    background: color-mix(in srgb, var(--cc-base) 94%, transparent);
+    backdrop-filter: blur(22px);
+    box-shadow: 0 12px 36px #0005, inset 0 1px #ffffff0d;
+    border-color: color-mix(in srgb, var(--cc-accent) 24%, transparent);
+  }
+  html:not([data-kitty]) .nav-dock .nb-nav .nav-link {
+    font-weight: 610;
+    color: var(--cc-muted);
+  }
+  html:not([data-kitty]) .nav-dock .nb-nav .nav-link:hover { color: var(--cc-ink); background: var(--cc-wash); }
+  html:not([data-kitty]) .nav-dock .nb-nav .nav-link[aria-current] {
+    background: var(--cc-accent);
+    color: var(--cc-base);
+    font-weight: 720;
+  }
+  .nav-link[aria-current] svg { stroke-width: 2.1; }
+  @media (max-width: 760px) {
+    body .shell { padding-top: 10px; }
+    .dashboard-heading { padding: 6px 2px 17px; }
+    .dashboard-heading .dashboard-date { font-size: 0.83rem; }
+    .shell .bento-grid { gap: 12px; }
+    .shell .bento-grid > article.glass-card:not(.compact-week) {
+      padding: clamp(14px, 4vw, 18px);
+      gap: 15px;
+    }
+    .glass-card.daily-brief { grid-template-columns: 100%; }
+    .daily-brief section + section { border: 0; border-top: 1px solid var(--cc-rule); padding: 15px 0 0; }
+    .daily-brief .brief-label { margin-bottom: 9px; }
+    .daily-brief .class-orbit { bottom: 0; right: 0; width: 59%; opacity: 0.7; }
+    .daily-brief li { padding: 0; grid-template-columns: 4.75rem 1fr; font-size: 0.89rem; }
+    .class-time, .daily-brief time { font-size: 0.8125rem; }
+    .daily-brief ul, .class-time { padding-bottom: 12px; }
+    .shell .metric-label { font-size: 0.69rem; }
+    .daily-brief .brief-actions { gap: 6px; }
+  }
+}
+
+.wallet-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font: 720 1.25rem/1.2 var(--font-display);
+  letter-spacing: -0.025em;
+  min-height: 36px;
+}
+@media (max-width: 760px) {
+  .wallet-brand { font-size: clamp(13px, 4.1vw, 17px); min-height: 26px; }
+}
+
+@media screen {
+  /* Existing utility-based panels and dialogs use the same palette. */
+  html:not([data-kitty]) .shell {
+    --color-emerald-50: var(--cc-ink);
+    --color-emerald-100: var(--cc-light);
+    --color-emerald-200: color-mix(in srgb, var(--cc-accent) 72%, white);
+    --color-emerald-300: var(--cc-accent);
+    --color-emerald-400: color-mix(in srgb, var(--cc-accent) 82%, var(--cc-glow));
+    --color-emerald-500: color-mix(in srgb, var(--cc-accent) 60%, var(--cc-glow));
+    --color-emerald-950: var(--cc-base);
+  }
+  html:not([data-kitty]) :where(
+    [class*="bg-[#091914]"], [class*="bg-[#0a1c16]" i]
+  ) { background-color: var(--cc-surface); }
+  html:not([data-kitty]) :where(
+    [class*="bg-[#0d231c]" i], [class*="bg-[#123327]"]
+  ) { background-color: var(--cc-lift); }
+  html:not([data-kitty]) :where(
+    [class*="bg-[#89f7be]"], [class*="bg-[#00f59b]" i]
+  ) { background-color: var(--cc-accent); color: var(--cc-base); }
+  html:not([data-kitty]) :where(
+    [class*="bg-[#061510]"], [class*="bg-[#04110c]"], [class*="bg-[#04120d]"]
+  ) { background-color: var(--cc-base); }
+  html:not([data-kitty]) [data-day] {
+    background: color-mix(in srgb, var(--cc-base) 56%, transparent);
+  }
+  html:not([data-kitty]) [data-day]:has(> button[aria-pressed="true"]) {
+    background: var(--cc-wash);
+    box-shadow: inset 0 0 22px var(--cc-wash);
+    border: 1px solid var(--cc-accent);
+  }
+  .shell .bento-grid > .glass-card.agenda-tools {
+    display: flex;
+    flex-flow: row wrap;
+    gap: 8px;
+    padding: 10px;
+  }
+  .agenda-tools > [role="status"]:empty { display: none; }
+  .agenda-tools > details { flex: 1 1 16rem; min-width: 0; }
+  .agenda-tools > details[open] { flex-basis: 100%; padding: 5px; }
+  .agenda-tools > details > summary {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    gap: 9px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    justify-content: flex-start;
+  }
+  .agenda-tools > details > summary svg { flex: none; }
+  .agenda-tools > details > summary svg:last-child { margin-left: auto; }
+  .agenda-tools > details[open] > summary svg:last-child { transform: rotate(180deg); }
+
+  /* Reserve space for up to five Seraaa controls in laptop windows.
+     Below 1040px the assistant sits above the dock. */
+  @media (1200px < width < 1440px) {
+    body:has([aria-label="Seraaa controls"]) .nav-dock {
+      inset-inline-end: calc(1440px - 100vw);
+    }
+  }
+  @media (max-width: 520px) {
+    [data-kitty] .dashboard-date span { display: block; }
+    [data-kitty] .dashboard-date span::after { content: none; }
+  }
+  @media (max-width: 359px) {
+    .dashboard-date span { display: block; }
+    .dashboard-date span::after { content: none; }
+  }
+}

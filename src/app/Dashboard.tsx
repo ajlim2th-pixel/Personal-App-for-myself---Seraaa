@@ -35,6 +35,7 @@ import "./notes.css";
 import { ClockContext } from "@/components/StudyClock";
 import "./student.css";
 import "./kitty.css";
+import "./workspace.css";
 import {
   KittyAccount,
   KittyTheme,
@@ -237,20 +238,22 @@ export default function Dashboard() {
                 <h1 className="view-title">
                   {view === "Expenses" ? "Wallet" : view}
                 </h1>
-                <p className="metric-label">{schoolDateLabel(planner.now)}</p>
+                <p className="dashboard-date">
+                  {view === "Overview" && (prefs?.greeting || !isWorkspaceOwner()) && (
+                    <span>
+                      {prefs?.greeting ||
+                        "Welcome, " +
+                          (getClientAuth().currentUser?.displayName || "friend")}
+                    </span>
+                  )}
+                  {schoolDateLabel(planner.now)}
+                </p>
               </div>
               {kitty && view === "Overview" && <KittyArt />}
               <div className="pointer-events-auto">
                 <ReminderBanner planner={planner} bell />
               </div>
             </header>
-          )}
-          {view === "Overview" && (prefs?.greeting || !isWorkspaceOwner()) && (
-            <p className="mb-4 text-emerald-200 break-words">
-              {prefs?.greeting ||
-                "Welcome, " +
-                  (getClientAuth().currentUser?.displayName || "friend")}
-            </p>
           )}
           {view === "Notes" && (
             <div hidden>

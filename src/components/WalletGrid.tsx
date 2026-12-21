@@ -1,5 +1,6 @@
 "use client";
 
+import { Banknote, WalletCards } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRecords } from "@/hooks/useRecords";
 import { ownerCollection } from "@/lib/firebase";
@@ -24,76 +25,24 @@ type Action = {
 };
 
 const cardColors: Record<WalletId, string> = {
-  gotyme: "linear-gradient(125deg,#071c2b 10%,#07394e 68%,#00AEEF 170%)",
-  gcash: "linear-gradient(120deg,#06439f 0%,#0066da 65%,#007DFE 100%)",
-  cash: "linear-gradient(120deg,#07362a 0%,#096d4e 72%,#10B981 135%)",
+  gotyme: "linear-gradient(125deg,#0a2133 10%,#0b4259 68%,#1384ac 150%)",
+  gcash: "linear-gradient(120deg,#12377e 0%,#095ac7 65%,#0878d7 110%)",
+  cash: "linear-gradient(120deg,#093d34 0%,#0c705d 72%,#20b58e 150%)",
   spaylaterPayable:
-    "linear-gradient(120deg,#9d301c 0%,#cf4326 65%,#EE4D2D 100%)",
+    "linear-gradient(120deg,#802f27 0%,#b7422a 65%,#df613f 115%)",
 };
 
 const smallButton =
   "min-h-10 rounded-xl border border-white/45 bg-black/15 px-3 font-semibold " +
   "hover:bg-black/30 disabled:opacity-45";
 
-function CashEmblem() {
-  return (
-    <svg
-      width="76"
-      height="44"
-      viewBox="0 0 88 50"
-      fill="none"
-      aria-hidden="true"
-    >
-      <rect
-        x="2"
-        y="3"
-        width="84"
-        height="44"
-        rx="5"
-        fill="#094a36"
-        stroke="#a4f5cc"
-      />
-      <path
-        d="M8 15q7 0 7-7h58q0 7 7 7v20q-7 0-7 7H15q0-7-7-7z"
-        fill="#146d50"
-        stroke="#73d6a4"
-      />
-      {[17, 21, 25].map((x) => (
-        <g key={x} stroke="#88dbab" opacity=".65" strokeWidth=".9">
-          <path d={`M${x} 13q13 12 0 24q-10-12 0-24Z`} />
-          <path d={`M${88 - x} 13q13 12 0 24q-10-12 0-24Z`} />
-        </g>
-      ))}
-      <ellipse
-        cx="44"
-        cy="25"
-        rx="14"
-        ry="17"
-        fill="#0d4f39"
-        stroke="#baf5ca"
-      />
-      <ellipse cx="44" cy="25" rx="11.5" ry="14.5" stroke="#6cbd91" />
-      <text
-        x="44"
-        y="32"
-        textAnchor="middle"
-        fontSize="22"
-        fontWeight="700"
-        fill="#d5ffda"
-        fontFamily="Arial, sans-serif"
-      >
-        ₱
-      </text>
-    </svg>
-  );
-}
-
 function WalletBrand({ wallet }: { wallet: WalletId }) {
-  if (wallet === "cash") {
+  if (wallet === "cash" || wallet === "spaylaterPayable") {
+    const Icon = wallet === "cash" ? Banknote : WalletCards;
     return (
-      <div className="flex items-center gap-2">
-        <CashEmblem />
-        <span className="text-xl font-semibold">Cash</span>
+      <div className="wallet-brand">
+        <Icon size={31} strokeWidth={1.75} aria-hidden />
+        {wallet === "cash" ? "Cash" : "SPayLater"}
       </div>
     );
   }
@@ -102,11 +51,7 @@ function WalletBrand({ wallet }: { wallet: WalletId }) {
     <img
       src={walletArt[wallet]}
       alt={walletNames[wallet]}
-      className={
-        wallet === "spaylaterPayable"
-          ? "h-14 w-auto rounded-md object-contain"
-          : "h-9 max-w-40 object-contain brightness-0 invert"
-      }
+      className="h-9 max-w-40 object-contain brightness-0 invert"
     />
   );
 }

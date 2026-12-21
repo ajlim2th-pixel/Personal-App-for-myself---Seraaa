@@ -144,7 +144,7 @@ function Timer({
           fill="none"
           strokeWidth="5"
         >
-          <circle cx="110" cy="110" r="100" stroke="#1b3d31" />
+          <circle cx="110" cy="110" r="100" stroke="var(--cc-rule)" />
           <circle
             cx="110"
             cy="110"
@@ -155,7 +155,7 @@ function Timer({
               valid ? 100 - (seconds / (total * 60)) * 100 : 100
             }
             strokeLinecap="round"
-            stroke={round?.rest ? "#85d5ff" : "#87fac2"}
+            stroke={round?.rest ? "#85d5ff" : "var(--cc-accent)"}
           />
           <circle
             cx="110"
@@ -163,7 +163,7 @@ function Timer({
             r="90"
             pathLength="120"
             strokeDasharray=".25 1.75"
-            stroke="#83b29b"
+            stroke="var(--cc-muted)"
             strokeWidth="3"
           />
         </svg>

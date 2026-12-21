@@ -1,4 +1,8 @@
 "use client";
+import {
+  CalendarRange, ChevronDown, ClipboardCheck, Clock3, GraduationCap,
+  ListChecks, NotebookPen, Settings2, Timer,
+} from "lucide-react";
 import { useState } from "react";
 import { doc, runTransaction, updateDoc } from "firebase/firestore";
 import { getOwnerFirestore, ownerCollection } from "@/lib/firebase";
@@ -33,34 +37,63 @@ export function Today({ planner: p }: { planner: Planner }) {
     (i) => i.status !== "Done" && i.when.startsWith(p.today),
   );
   return (
-    <article className="glass-card student-card col-span-full">
-      <div className="fields">
-        <div>
-          <small>Next class</small>
-          <h2>{next ? courseName(next.subject) : "No upcoming classes"}</h2>
-          {next && (
-            <>
-              <p>
-                {next.date} · {clockLabel(next.start)}
-                {next.room ? " · " + next.room : ""}
-              </p>
-              <button onClick={() => lecture(next.subject, next.date)}>
-                Lecture note
-              </button>
-            </>
-          )}
-        </div>
-        <div>
-          <small>Due today · {due.length}</small>
-          {due.slice(0, 3).map((i) => (
-            <p key={i.id}>
-              {clockLabel(i.when.slice(11))} · {i.title}
-            </p>
+    <article className="glass-card student-card col-span-full daily-brief">
+      <svg className="class-orbit" viewBox="0 0 360 145" aria-hidden="true" fill="none">
+        <g stroke="currentColor" strokeOpacity="0.21" transform="rotate(-24 218 120)">
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+            <ellipse key={i} cx="218" cy="132" rx={84 + i * 18} ry={24 + i * 10} />
           ))}
-          <a href="#outputs">Assignments</a>
-          <a href="#focus">Study</a>
+        </g>
+        <g fill="currentColor">
+          <path d="M255 74q0 14 14 14-14 0-14 14 0-14-14-14 14 0 14-14" />
+          <circle cx="136" cy="120" r="3" />
+          <circle cx="304" cy="106" r="2" />
+        </g>
+      </svg>
+      <section>
+        <div className="brief-label">
+          <GraduationCap size={19} aria-hidden /> Next class
         </div>
-      </div>
+        <h2>{next ? courseName(next.subject) : "No upcoming classes"}</h2>
+        {next && (
+          <>
+            <div className="class-time">
+              <Clock3 size={15} aria-hidden />
+              <span>
+                {next.date === p.today ? "Today" : new Date(next.date + "T00:00:00Z")
+                  .toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}
+                {" · "}{clockLabel(next.start)} – {clockLabel(next.end)}
+                {next.room ? " · " + next.room : ""}
+              </span>
+            </div>
+            <button onClick={() => lecture(next.subject, next.date)}>
+              <NotebookPen size={16} aria-hidden /> Lecture note
+            </button>
+          </>
+        )}
+      </section>
+      <section>
+        <h2 className="brief-label">
+          <ClipboardCheck size={17} aria-hidden /> Due today
+          <span>{due.length}</span>
+        </h2>
+        {due.length ? (
+          <ul>
+            {due.slice(0, 3).map((i) => (
+              <li key={i.id}>
+                <time dateTime={i.when}>{clockLabel(i.when.slice(11))}</time>
+                <span>{i.title}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>Nothing due today.</p>
+        )}
+        <div className="brief-actions">
+          <a href="#outputs"><ListChecks size={17} aria-hidden />Assignments</a>
+          <a href="#focus"><Timer size={16} aria-hidden />Study</a>
+        </div>
+      </section>
     </article>
   );
 }
@@ -268,9 +301,12 @@ export function Agenda({ planner: p }: { planner: Planner }) {
       .map((a) => ({ when: a.when, title: a.title, meeting: null })),
   ].sort((a, b) => a.when.localeCompare(b.when));
   return (
-    <article className="glass-card student-card col-span-full">
+    <article className="glass-card student-card col-span-full agenda-tools">
       <details>
-        <summary>Coming week · {week.length} events</summary>
+        <summary>
+          <CalendarRange aria-hidden size={18} /> Coming week · {week.length} events
+          <ChevronDown aria-hidden size={16} />
+        </summary>
         {week.map(({ when, title, meeting: m }, i) => (
           <div key={i} className="py-2 border-b border-emerald-500/15">
             <small>{when.replace("T", " · ")}</small>
@@ -338,7 +374,10 @@ export function Agenda({ planner: p }: { planner: Planner }) {
         ))}
       </details>
       <details>
-        <summary>Semester setup & CSV import</summary>
+        <summary>
+          <Settings2 aria-hidden size={18} /> Semester setup & CSV import
+          <ChevronDown aria-hidden size={16} />
+        </summary>
         <input
           placeholder="Term name"
           value={term}

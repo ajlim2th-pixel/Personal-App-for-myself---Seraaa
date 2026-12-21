@@ -527,7 +527,7 @@ export default function SpaceBackground({ mode }: { mode: BackgroundMode }) {
           ? "pointer-events-auto touch-none cursor-crosshair opacity-100"
           : mode === "dim"
             ? "pointer-events-none opacity-20"
-            : "pointer-events-none opacity-80"
+            : "pointer-events-none opacity-50"
       }`}
     />
   );

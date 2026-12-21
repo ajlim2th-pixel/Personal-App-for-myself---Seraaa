@@ -3,10 +3,10 @@ body:has(.nb-screen) {
 }
 .nb-screen,
 .nb-card {
-  --line: #10b98142;
-  --mint: #83f5bd;
-  --dim: #9fbeb1;
-  color: #ebfff6;
+  --line: var(--cc-rule);
+  --mint: var(--cc-accent);
+  --dim: var(--cc-muted);
+  color: var(--cc-ink);
   color-scheme: dark;
   font-size: 14px;
 }
@@ -17,8 +17,7 @@ body:has(.nb-screen) {
   height: var(--height, 100dvh);
   z-index: 18;
   padding: 16px 18px calc(86px + env(safe-area-inset-bottom));
-  background:
-    radial-gradient(ellipse at top left, #104e3b66, transparent 55%), #020c09eb;
+  background: var(--cc-sky);
 }
 .nb-frame {
   position: relative;
@@ -36,7 +35,7 @@ body:has(.nb-screen) {
 }
 .nb-screen :is(input, textarea, select) {
   font-size: 16px;
-  background: #06150f;
+  background: var(--cc-base);
   color: inherit;
   border: 1px solid var(--line);
   padding: 6px 8px;
@@ -65,13 +64,13 @@ body:has(.nb-screen) {
     [aria-selected="true"]
   ),
 .nb-side [data-current="true"] {
-  background: #34d3991c;
+  background: var(--cc-wash);
   color: var(--mint);
   border-radius: 10px;
 }
 .nb-screen :focus-visible,
 .nb-card :focus-visible {
-  outline: 2px solid #34d399;
+  outline: 2px solid var(--cc-accent);
   outline-offset: -2px;
 }
 .nb-between,
@@ -90,7 +89,7 @@ body:has(.nb-screen) {
   overflow-x: auto;
   white-space: nowrap;
   scrollbar-width: thin;
-  scrollbar-color: #27664f transparent;
+  scrollbar-color: var(--cc-rule) transparent;
 }
 .nb-row > * {
   flex: none;
@@ -154,12 +153,12 @@ body:has(.nb-screen) {
   overflow: auto;
   overscroll-behavior: contain;
   padding: 14px 10px 65px;
-  background: #061610f7;
+  background: color-mix(in srgb, var(--cc-base) 94%, var(--cc-surface));
   border-right: 1px solid var(--line);
   scrollbar-width: thin;
 }
 .nb-side h3 {
-  font: 600 11px monospace;
+  font: 720 0.715rem/1.4 var(--font-sans);
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--dim);
@@ -172,7 +171,7 @@ body:has(.nb-screen) {
   border-radius: 50%;
 }
 .nb-submenu {
-  background: #102a21;
+  background: var(--cc-lift);
   border-radius: 12px;
   padding: 6px;
 }
@@ -199,7 +198,7 @@ body:has(.nb-screen) {
   color: var(--dim);
 }
 .nb-head .nb-between .nb-name {
-  color: #eafff5;
+  color: var(--cc-ink);
 }
 .nb-head .nb-between button:not(.nb-name) {
   flex: none;
@@ -374,8 +373,8 @@ body:has(.nb-screen) {
 }
 .nb-actions {
   bottom: 49px;
-  background: #081a14fa;
-  color: #b8d9ca;
+  background: var(--cc-surface);
+  color: var(--cc-muted);
 }
 .nb-tools button:first-child {
   font-weight: 800;
@@ -386,7 +385,7 @@ body:has(.nb-screen) {
 .nb-menu,
 .nb-toast,
 .nb-modal {
-  border: 1px solid #34d39960;
+  border: 1px solid var(--cc-rule);
   border-radius: 14px;
   padding: 10px;
   overflow: auto;
@@ -419,8 +418,8 @@ body:has(.nb-screen) {
   margin: auto;
   width: min(480px, 94vw);
   max-height: min(80dvh, var(--height));
-  background: #091d16;
-  color: #ebfff6;
+  background: var(--cc-surface);
+  color: var(--cc-ink);
   padding: 16px;
 }
 .nb-modal::backdrop {
@@ -575,7 +574,7 @@ body:has(.nb-screen) {
   text-align: right;
 }
 .nb-screen .nb-scroll h1 ~ .nb-row button:first-child:hover {
-  background: #a3ffd2;
+  background: var(--cc-light);
   color: #032518;
 }
 .nb-screen .nb-head button[aria-label="Search notes"] {
@@ -631,9 +630,9 @@ body:has(.nb-screen) {
   transform: translateX(-50%);
   bottom: calc(86px + env(safe-area-inset-bottom));
   width: min(440px, 94%);
-  background: var(--paper, #0a251b);
+  background: var(--cc-surface);
   border: 1px solid var(--line);
-  color: var(--ink, #ebfff6);
+  color: var(--cc-ink);
   border-radius: 16px;
   padding: 12px 14px 4px;
   box-shadow: 0 8px 30px #0003;
@@ -642,7 +641,7 @@ body:has(.nb-screen) {
   width: 100%;
 }
 .nb-screen .note-recovered button {
-  color: var(--berry, #83f5bd);
+  color: var(--cc-accent);
   min-height: 44px;
 }
 .nb-screen .note-recovered button:last-child {
@@ -652,4 +651,79 @@ body:has(.nb-screen) {
   .note-recovered {
     display: none !important;
   }
+}
+
+/* Library controls stay independent of the document canvas. */
+html:not([data-kitty]) .nb-screen .nb-frame {
+  background: var(--cc-surface);
+  border-color: var(--cc-rule);
+}
+.nb-screen .library-actions, .nb-screen .library-filters {
+  gap: 8px;
+  overflow: visible;
+  white-space: normal;
+}
+.nb-screen .library-actions { margin-block: 20px 12px; }
+.nb-screen .library-filters .note-sync { flex-shrink: 1; }
+.nb-screen .library-actions button, .nb-screen .library-search {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  max-width: 100%;
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.nb-screen .library-actions svg, .library-search svg { flex: none; }
+.nb-screen .library-search {
+  justify-content: flex-start;
+  background: var(--cc-wash);
+}
+.library-search kbd {
+  margin-left: auto;
+  font: 550 12px var(--font-sans);
+  color: var(--dim);
+}
+.nb-frame .nb-scroll h1 {
+  overflow-wrap: anywhere;
+  font-size: clamp(34px, 4vw, 46px);
+  letter-spacing: -0.04em;
+}
+.nb-frame .nb-recent .nb-name strong {
+  font-size: 0.95rem;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+.nb-frame .nb-recent .nb-name small {
+  font-size: 0.8125rem;
+  font-weight: 450;
+  margin-top: 3px;
+}
+.nb-frame .nb-recent .note-face > button.nb-between { border-top: 0; }
+.nb-screen .nb-head > .nb-between > button:not(.nb-name) {
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 640px) {
+  .nb-screen .library-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 0.89fr) minmax(0, 1.11fr);
+    align-items: stretch;
+    margin-block: 14px;
+  }
+  .nb-screen .nb-scroll .library-actions button {
+    font-size: 0.8125rem;
+    padding-inline: 4px;
+    min-height: 44px;
+    gap: 5px;
+    min-width: 0;
+  }
+  .nb-screen .library-filters { gap: 4px; }
+  .nb-screen .library-filters select { padding-inline: 4px; }
+  .nb-screen .nb-recent { margin-top: 18px; }
+  .nb-frame .nb-scroll { padding-top: 12px; }
 }

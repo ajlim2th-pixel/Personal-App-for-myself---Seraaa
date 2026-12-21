@@ -11,13 +11,13 @@
     --raised: #ffe5ef;
     --satin: linear-gradient(120deg, #fff2f7, #ffe5ef);
     --glass: rgb(255 255 255 / 0.88);
-    --hair: #f5d4e1;
+    --hair: #f0cfdd;
     --rim: #ee9ec0;
     --ink: #422732;
-    --secondary: #7a5363;
+    --secondary: #72465a;
     --caption: #805668;
     --berry: #ac2b5e;
-    --primary: #c93f73;
+    --primary: #b73267;
     --on-primary: white;
     --ribbon: #f06a9b;
     --blush: #f9b8d0;
@@ -37,12 +37,12 @@
   }
   html[data-kitty="dark"] {
     color-scheme: dark;
-    --milk: #1a1217;
-    --paper: #22171e;
+    --milk: #1b131d;
+    --paper: #281c27;
     --wash: #33212d;
     --raised: #3e2937;
     --satin: linear-gradient(120deg, #33212d, #2b1b26);
-    --glass: rgb(39 27 35 / 0.88);
+    --glass: rgb(44 30 42 / 0.92);
     --hair: rgb(244 155 190 / 0.18);
     --rim: #af6886;
     --ink: #fcecf3;
@@ -60,11 +60,22 @@
     --mesh:
       radial-gradient(ellipse at 0 0, #2d1b26, transparent 62%),
       radial-gradient(ellipse at right bottom, #2d1b26, transparent 58%),
-      #1a1217;
+      #1b131d;
   }
   html[data-kitty] body {
     --font-sans: "Nunito Variable", sans-serif;
     --heading: "Quicksand Variable", var(--font-sans);
+    --font-display: var(--heading);
+    --cc-muted: var(--secondary);
+    --cc-ink: var(--ink);
+    --cc-rule: var(--hair);
+    --cc-wash: var(--wash);
+    --cc-lift: var(--raised);
+    --cc-accent: var(--berry);
+    --cc-base: var(--milk);
+    --cc-surface: var(--paper);
+    --cc-light: var(--secondary);
+    --cc-glow: var(--blush);
     --accent: var(--berry);
     background: transparent;
     color: var(--ink);
@@ -1158,16 +1169,6 @@
     }
   }
   @media (max-width: 370px) {
-    html[data-kitty] body .section-switch[aria-label="Academics"] {
-      display:grid;
-      grid-template-columns:1fr 1fr 1fr 0.8fr 1.22fr;
-      gap:1px;
-    }
-    html[data-kitty] body .section-switch[aria-label="Academics"] a {
-      font-size: 10.5px;
-      white-space: nowrap;
-      min-width:0;
-    }
     html[data-kitty] body [data-view="Overview"] dl dt {
       overflow-wrap: anywhere;
       white-space: normal;
